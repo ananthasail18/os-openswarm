@@ -1,0 +1,6 @@
+{
+  "name": "OS Memory Management Learning System",
+  "description": "An adaptive pedagogical visual learning simulator and virtual tutoring workspace for operating systems memory management and virtual memory structures.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
