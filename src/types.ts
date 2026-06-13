@@ -55,6 +55,7 @@ export interface TopicInfo {
 export interface TelemetryRecord {
   id: string;
   timestamp: string;
+  studentName?: string;
   topicId: TopicId;
   topicTitle: string;
   preConfidence: number;

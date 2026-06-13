@@ -46,6 +46,9 @@ interface LoggedTelemetry {
   difficultyRating: number;
   feedbackText: string;
   preferredLearningMode: string;
+  quizScore?: number;
+  timeSpentSeconds?: number;
+  studentName?: string;
 }
 
 // Prepare file system telemetry DB file paths
@@ -274,6 +277,7 @@ app.post("/api/telemetry", (req, res) => {
     preferredLearningMode,
     quizScore,
     timeSpentSeconds,
+    studentName,
   } = req.body;
 
   if (!topicId || preConfidence === undefined || postConfidence === undefined) {
@@ -294,6 +298,7 @@ app.post("/api/telemetry", (req, res) => {
     preferredLearningMode: preferredLearningMode || "Simulation",
   };
   
+  if (studentName) newRecord.studentName = studentName;
   if (quizScore !== undefined) newRecord.quizScore = Number(quizScore);
   if (timeSpentSeconds !== undefined) newRecord.timeSpentSeconds = Number(timeSpentSeconds);
 

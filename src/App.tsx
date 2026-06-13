@@ -11,6 +11,7 @@ import PostLearningWizard from "./components/PostLearningWizard";
 import Interactives from "./components/Interactives";
 import AITutor from "./components/AITutor";
 import AdminDashboard from "./components/AdminDashboard";
+import { StudentLogin } from "./components/StudentLogin";
 import { TOPICS } from "./data";
 import { TopicId, TelemetryRecord, TopicInfo, Flashcard, Slide, QuizQuestion } from "./types";
 import {
@@ -29,10 +30,13 @@ import {
 } from "lucide-react";
 
 export default function App() {
-  // Render admin dashboard if URL path starts with /admin
   if (window.location.pathname.startsWith("/admin")) {
     return <AdminDashboard />;
   }
+
+  const [studentName, setStudentName] = useState<string>(() => {
+    return localStorage.getItem("studentName") || "";
+  });
 
   const [activeTab, setActiveTab] = useState<"dashboard" | "learn" | "tutor">("dashboard");
   const [telemetry, setTelemetry] = useState<TelemetryRecord[]>([]);
@@ -131,6 +135,7 @@ export default function App() {
           preferredLearningMode: preferredFormat,
           quizScore: bestQuizScores[selectedTopicId],
           timeSpentSeconds: timeSpentMap[selectedTopicId],
+          studentName: studentName,
         }),
       });
 
@@ -187,6 +192,17 @@ export default function App() {
     setFlippedCards({});
     setActiveSlideIdx(0);
   }, [selectedTopicId, activeLearnModuleTab]);
+
+  if (!studentName) {
+    return (
+      <StudentLogin
+        onLogin={(name) => {
+          setStudentName(name);
+          localStorage.setItem("studentName", name);
+        }}
+      />
+    );
+  }
 
   return (
     <div className="flex h-screen bg-slate-100 overflow-hidden font-sans text-slate-800">

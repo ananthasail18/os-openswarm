@@ -281,9 +281,9 @@ export default function AdminDashboard() {
   };
 
   const handleExportCSV = () => {
-    const headers = ["id", "timestamp", "topicTitle", "preConfidence", "postConfidence", "difficultyRating", "quizScore", "timeSpentSeconds", "preferredLearningMode", "feedbackText"];
+    const headers = ["id", "timestamp", "studentName", "topicTitle", "preConfidence", "postConfidence", "difficultyRating", "quizScore", "timeSpentSeconds", "preferredLearningMode", "feedbackText"];
     const rows = records.map((r) =>
-      [r.id, r.timestamp, `"${r.topicTitle}"`, r.preConfidence, r.postConfidence, r.difficultyRating, r.quizScore ?? "", r.timeSpentSeconds ?? "", r.preferredLearningMode, `"${r.feedbackText.replace(/"/g, '""')}"`].join(",")
+      [r.id, r.timestamp, `"${r.studentName || 'Anonymous'}"`, `"${r.topicTitle}"`, r.preConfidence, r.postConfidence, r.difficultyRating, r.quizScore ?? "", r.timeSpentSeconds ?? "", r.preferredLearningMode, `"${r.feedbackText.replace(/"/g, '""')}"`].join(",")
     );
     const csv = [headers.join(","), ...rows].join("\n");
     const blob = new Blob([csv], { type: "text/csv" });
@@ -690,7 +690,7 @@ export default function AdminDashboard() {
                 <table className="w-full text-xs">
                   <thead className="bg-slate-50 border-b border-slate-100 sticky top-0">
                     <tr>
-                      {["Timestamp", "Topic", "Pre", "Post", "Gain", "Difficulty", "Quiz", "Time", "Mode", "Feedback", "Actions"].map((h) => (
+                      {["Timestamp", "Student", "Topic", "Pre", "Post", "Gain", "Difficulty", "Quiz", "Time", "Mode", "Feedback", "Actions"].map((h) => (
                         <th key={h} className="px-4 py-3.5 text-left font-bold text-slate-500 uppercase tracking-wider text-[10px] whitespace-nowrap">{h}</th>
                       ))}
                     </tr>
@@ -703,6 +703,7 @@ export default function AdminDashboard() {
                           <td className="px-4 py-3 text-slate-500 whitespace-nowrap font-mono text-[10px]">
                             {new Date(r.timestamp).toLocaleString()}
                           </td>
+                          <td className="px-4 py-3 font-medium text-indigo-600 whitespace-nowrap">{r.studentName || "Anonymous"}</td>
                           <td className="px-4 py-3 font-semibold text-slate-800 whitespace-nowrap">{r.topicTitle}</td>
                           <td className="px-4 py-3 text-slate-500">{r.preConfidence}</td>
                           <td className="px-4 py-3 text-slate-500">{r.postConfidence}</td>
