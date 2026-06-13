@@ -50,7 +50,9 @@ interface LoggedTelemetry {
 }
 
 // Prepare file system telemetry DB file paths
-const DB_DIR = path.join(process.cwd(), "data");
+// NOTE: Vercel serverless functions have read-only filesystems except for /tmp.
+// Data written to /tmp will not persist across cold starts.
+const DB_DIR = process.env.VERCEL ? "/tmp/data" : path.join(process.cwd(), "data");
 const DB_FILE = path.join(DB_DIR, "telemetry_db.json");
 
 // Ensure DB Directory and File exist, seed initial historical log data if empty
@@ -344,7 +346,7 @@ ${topicPromptContext}`;
 // --- VITE AND STATIC ASSETS INTEGRATION ---
 
 async function startServer() {
-  if (process.env.NODE_ENV !== "production") {
+  if (process.env.NODE_ENV !== "production" && !process.env.VERCEL) {
     const vite = await createViteServer({
       server: { middlewareMode: true },
       appType: "spa",
@@ -367,4 +369,9 @@ async function startServer() {
   });
 }
 
-startServer();
+// Export for Vercel Serverless Functions
+if (process.env.VERCEL) {
+  module.exports = app;
+} else {
+  startServer();
+}
