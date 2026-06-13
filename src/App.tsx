@@ -82,6 +82,10 @@ export default function App() {
     fetchTelemetryLogs();
   }, []);
 
+  // Compute currently unlocked & fully completed topics sets
+  const unlockedTopics = new Set<string>(Object.keys(preConfidenceMap));
+  const completedTopics = new Set<TopicId>(telemetry.map((r) => r.topicId));
+
   // Timer effect for tracking time spent
   useEffect(() => {
     if (activeTab !== "learn" || !unlockedTopics.has(selectedTopicId)) return;
@@ -95,10 +99,6 @@ export default function App() {
 
     return () => clearInterval(interval);
   }, [activeTab, selectedTopicId, unlockedTopics]);
-
-  // Compute currently unlocked & fully completed topics sets
-  const unlockedTopics = new Set<string>(Object.keys(preConfidenceMap));
-  const completedTopics = new Set<TopicId>(telemetry.map((r) => r.topicId));
 
   const activeTopic = TOPICS[selectedTopicId];
 
