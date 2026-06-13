@@ -62,6 +62,8 @@ export interface TelemetryRecord {
   difficultyRating: number; // 1-5
   feedbackText: string;
   preferredLearningMode: string; // "Visual" | "Simulation" | "Article" | "Quiz" | "Podcast" | "PPT"
+  quizScore?: number; // Highest quiz score as percentage 0-100
+  timeSpentSeconds?: number; // Active time spent on module
 }
 
 export interface ChatMessage {

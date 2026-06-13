@@ -43,6 +43,10 @@ export default function App() {
   const [isPostWizardOpen, setIsPostWizardOpen] = useState<boolean>(false);
   const [activeLearnModuleTab, setActiveLearnModuleTab] = useState<"slides" | "sim" | "quiz" | "cards" | "mindmap">("sim");
 
+  // New tracking state
+  const [timeSpentMap, setTimeSpentMap] = useState<Record<string, number>>({});
+  const [bestQuizScores, setBestQuizScores] = useState<Record<string, number>>({});
+
   // Quiz-specific client-state
   const [activeQuestionIdx, setActiveQuestionIdx] = useState<number>(0);
   const [selectedAnswerIdx, setSelectedAnswerIdx] = useState<number | null>(null);
@@ -78,6 +82,20 @@ export default function App() {
     fetchTelemetryLogs();
   }, []);
 
+  // Timer effect for tracking time spent
+  useEffect(() => {
+    if (activeTab !== "learn" || !unlockedTopics.has(selectedTopicId)) return;
+
+    const interval = setInterval(() => {
+      setTimeSpentMap((prev) => ({
+        ...prev,
+        [selectedTopicId]: (prev[selectedTopicId] || 0) + 1,
+      }));
+    }, 1000);
+
+    return () => clearInterval(interval);
+  }, [activeTab, selectedTopicId, unlockedTopics]);
+
   // Compute currently unlocked & fully completed topics sets
   const unlockedTopics = new Set<string>(Object.keys(preConfidenceMap));
   const completedTopics = new Set<TopicId>(telemetry.map((r) => r.topicId));
@@ -111,6 +129,8 @@ export default function App() {
           difficultyRating: difficulty,
           feedbackText: confusionText,
           preferredLearningMode: preferredFormat,
+          quizScore: bestQuizScores[selectedTopicId],
+          timeSpentSeconds: timeSpentMap[selectedTopicId],
         }),
       });
 
@@ -499,8 +519,15 @@ export default function App() {
                                         setSelectedAnswerIdx(null);
                                         setIsQuizSubmitted(false);
                                       } else {
+                                        const finalScore = score;
+                                        const total = activeTopic.quiz.length;
+                                        const percentage = Math.round((finalScore / total) * 100);
+                                        setBestQuizScores((p) => ({
+                                          ...p,
+                                          [selectedTopicId]: Math.max(p[selectedTopicId] || 0, percentage)
+                                        }));
                                         alert(
-                                          `Assessment Complete! Your practice performance: ${score} / ${activeTopic.quiz.length} correct.`
+                                          `Assessment Complete! Your practice performance: ${finalScore} / ${total} correct. (${percentage}%)`
                                         );
                                         setSelectedAnswerIdx(null);
                                         setIsQuizSubmitted(false);

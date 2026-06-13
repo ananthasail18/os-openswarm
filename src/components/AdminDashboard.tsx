@@ -26,6 +26,8 @@ interface TelemetryRecord {
   difficultyRating: number;
   feedbackText: string;
   preferredLearningMode: string;
+  quizScore?: number;
+  timeSpentSeconds?: number;
 }
 
 interface PerTopicStat {
@@ -36,6 +38,8 @@ interface PerTopicStat {
   avgPostConfidence: number;
   avgDifficulty: number;
   avgGain: number;
+  avgQuizScore: number | null;
+  avgTimeSpent: number | null;
 }
 
 interface AdminStats {
@@ -44,6 +48,8 @@ interface AdminStats {
   avgPreConfidence: number;
   avgPostConfidence: number;
   avgDifficulty: number;
+  avgQuizScore: number | null;
+  avgTimeSpent: number | null;
   perTopic: PerTopicStat[];
   modeCounts: Record<string, number>;
   timeline: { date: string; submissions: number }[];
@@ -200,7 +206,7 @@ function LoginScreen({ onLogin }: { onLogin: (token: string) => void }) {
 
 // ─── Main Admin Dashboard ─────────────────────────────────────────────────────
 
-type SortField = "topicTitle" | "submissions" | "avgPreConfidence" | "avgPostConfidence" | "avgDifficulty" | "avgGain";
+type SortField = "topicTitle" | "submissions" | "avgPreConfidence" | "avgPostConfidence" | "avgDifficulty" | "avgGain" | "avgQuizScore" | "avgTimeSpent";
 type SortDir = "asc" | "desc";
 
 export default function AdminDashboard() {
@@ -275,9 +281,9 @@ export default function AdminDashboard() {
   };
 
   const handleExportCSV = () => {
-    const headers = ["id", "timestamp", "topicTitle", "preConfidence", "postConfidence", "difficultyRating", "preferredLearningMode", "feedbackText"];
+    const headers = ["id", "timestamp", "topicTitle", "preConfidence", "postConfidence", "difficultyRating", "quizScore", "timeSpentSeconds", "preferredLearningMode", "feedbackText"];
     const rows = records.map((r) =>
-      [r.id, r.timestamp, `"${r.topicTitle}"`, r.preConfidence, r.postConfidence, r.difficultyRating, r.preferredLearningMode, `"${r.feedbackText.replace(/"/g, '""')}"`].join(",")
+      [r.id, r.timestamp, `"${r.topicTitle}"`, r.preConfidence, r.postConfidence, r.difficultyRating, r.quizScore ?? "", r.timeSpentSeconds ?? "", r.preferredLearningMode, `"${r.feedbackText.replace(/"/g, '""')}"`].join(",")
     );
     const csv = [headers.join(","), ...rows].join("\n");
     const blob = new Blob([csv], { type: "text/csv" });
@@ -412,7 +418,7 @@ export default function AdminDashboard() {
           <div className="space-y-8 animate-fade-in">
 
             {/* KPI row */}
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
               <KpiCard
                 label="Total Submissions"
                 value={stats.totalSubmissions}
@@ -421,21 +427,27 @@ export default function AdminDashboard() {
                 accent
               />
               <KpiCard
-                label="Avg Learning Gain"
+                label="Avg Gain"
                 value={`+${stats.avgGain}`}
-                sub="Post − Pre confidence delta"
+                sub="Post − Pre delta"
                 icon={<TrendingUp className="h-4 w-4" />}
               />
               <KpiCard
-                label="Avg Post-Confidence"
-                value={`${stats.avgPostConfidence} / 5`}
-                sub="Exit evaluation average"
+                label="Avg Post-Conf"
+                value={`${stats.avgPostConfidence}`}
+                sub="/ 5 max"
                 icon={<Brain className="h-4 w-4" />}
               />
               <KpiCard
+                label="Avg Time"
+                value={stats.avgTimeSpent ? `${Math.floor(stats.avgTimeSpent / 60)}m ${stats.avgTimeSpent % 60}s` : "—"}
+                sub="Per completed module"
+                icon={<Clock className="h-4 w-4" />}
+              />
+              <KpiCard
                 label="Avg Difficulty"
-                value={`${stats.avgDifficulty} / 5`}
-                sub="Perceived topic complexity"
+                value={`${stats.avgDifficulty}`}
+                sub="/ 5 complexity"
                 icon={<Activity className="h-4 w-4" />}
                 warning={stats.avgDifficulty >= 4}
               />
@@ -564,6 +576,8 @@ export default function AdminDashboard() {
                           ["avgPreConfidence", "Avg Pre"],
                           ["avgPostConfidence", "Avg Post"],
                           ["avgGain", "Avg Gain"],
+                          ["avgQuizScore", "Avg Quiz"],
+                          ["avgTimeSpent", "Avg Time"],
                           ["avgDifficulty", "Avg Difficulty"],
                         ] as [SortField, string][]
                       ).map(([field, label]) => (
@@ -596,6 +610,12 @@ export default function AdminDashboard() {
                             {t.avgGain > 0 ? "+" : ""}{t.avgGain}
                           </span>
                         </td>
+                        <td className="px-5 py-3.5 text-slate-600">
+                          {t.avgQuizScore ? `${t.avgQuizScore}%` : "—"}
+                        </td>
+                        <td className="px-5 py-3.5 text-slate-600">
+                          {t.avgTimeSpent ? `${Math.floor(t.avgTimeSpent / 60)}m ${t.avgTimeSpent % 60}s` : "—"}
+                        </td>
                         <td className="px-5 py-3.5">
                           <div className="flex items-center gap-2">
                             <div className="h-1.5 w-20 bg-slate-100 rounded-full overflow-hidden">
@@ -611,7 +631,7 @@ export default function AdminDashboard() {
                     ))}
                     {sortedTopics.length === 0 && (
                       <tr>
-                        <td colSpan={6} className="px-5 py-12 text-center text-slate-400 text-sm">No data available yet.</td>
+                        <td colSpan={8} className="px-5 py-12 text-center text-slate-400 text-sm">No data available yet.</td>
                       </tr>
                     )}
                   </tbody>
@@ -670,7 +690,7 @@ export default function AdminDashboard() {
                 <table className="w-full text-xs">
                   <thead className="bg-slate-50 border-b border-slate-100 sticky top-0">
                     <tr>
-                      {["Timestamp", "Topic", "Pre", "Post", "Gain", "Difficulty", "Mode", "Feedback", "Actions"].map((h) => (
+                      {["Timestamp", "Topic", "Pre", "Post", "Gain", "Difficulty", "Quiz", "Time", "Mode", "Feedback", "Actions"].map((h) => (
                         <th key={h} className="px-4 py-3.5 text-left font-bold text-slate-500 uppercase tracking-wider text-[10px] whitespace-nowrap">{h}</th>
                       ))}
                     </tr>
@@ -696,6 +716,12 @@ export default function AdminDashboard() {
                               {r.difficultyRating}/5
                             </span>
                           </td>
+                          <td className="px-4 py-3 text-slate-600 whitespace-nowrap">
+                            {r.quizScore !== undefined ? `${r.quizScore}%` : "—"}
+                          </td>
+                          <td className="px-4 py-3 text-slate-600 whitespace-nowrap">
+                            {r.timeSpentSeconds ? `${Math.floor(r.timeSpentSeconds / 60)}m ${r.timeSpentSeconds % 60}s` : "—"}
+                          </td>
                           <td className="px-4 py-3 text-slate-600 whitespace-nowrap">{r.preferredLearningMode}</td>
                           <td className="px-4 py-3 max-w-xs">
                             <p className="text-[11px] text-slate-500 italic truncate" title={r.feedbackText}>
@@ -719,7 +745,7 @@ export default function AdminDashboard() {
                     })}
                     {filteredRecords.length === 0 && (
                       <tr>
-                        <td colSpan={9} className="px-5 py-12 text-center text-slate-400 text-sm">No records found.</td>
+                        <td colSpan={11} className="px-5 py-12 text-center text-slate-400 text-sm">No records found.</td>
                       </tr>
                     )}
                   </tbody>

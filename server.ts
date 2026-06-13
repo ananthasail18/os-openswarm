@@ -67,6 +67,8 @@ const seedInitialTelemetry: LoggedTelemetry[] = [
     difficultyRating: 3,
     feedbackText: "Visualizing virtual address mapping through the page map table was very helpful. I understand the math now.",
     preferredLearningMode: "Simulation",
+    quizScore: 75,
+    timeSpentSeconds: 420,
   },
   {
     id: "historical_2",
@@ -78,6 +80,8 @@ const seedInitialTelemetry: LoggedTelemetry[] = [
     difficultyRating: 2,
     feedbackText: "FIFOs replacement is easy to understand, but Belady's anomaly is quite a surprising phenomenon!",
     preferredLearningMode: "Simulation",
+    quizScore: 100,
+    timeSpentSeconds: 310,
   },
   {
     id: "historical_3",
@@ -89,6 +93,8 @@ const seedInitialTelemetry: LoggedTelemetry[] = [
     difficultyRating: 4,
     feedbackText: "The sliding curve simulation helps explain why overloading the queue collapses performance.",
     preferredLearningMode: "Visual",
+    quizScore: 50,
+    timeSpentSeconds: 650,
   },
 ];
 
@@ -168,15 +174,23 @@ app.get("/api/admin/stats", adminAuth, (req, res) => {
   }
 
   // Per-topic aggregation
-  const topicMap: Record<string, { title: string; count: number; totalPre: number; totalPost: number; totalDiff: number }> = {};
+  const topicMap: Record<string, { title: string; count: number; totalPre: number; totalPost: number; totalDiff: number; totalQuiz: number; quizCount: number; totalTime: number; timeCount: number }> = {};
   data.forEach((r) => {
     if (!topicMap[r.topicId]) {
-      topicMap[r.topicId] = { title: r.topicTitle, count: 0, totalPre: 0, totalPost: 0, totalDiff: 0 };
+      topicMap[r.topicId] = { title: r.topicTitle, count: 0, totalPre: 0, totalPost: 0, totalDiff: 0, totalQuiz: 0, quizCount: 0, totalTime: 0, timeCount: 0 };
     }
     topicMap[r.topicId].count++;
     topicMap[r.topicId].totalPre += r.preConfidence;
     topicMap[r.topicId].totalPost += r.postConfidence;
     topicMap[r.topicId].totalDiff += r.difficultyRating;
+    if (r.quizScore !== undefined) {
+      topicMap[r.topicId].totalQuiz += r.quizScore;
+      topicMap[r.topicId].quizCount++;
+    }
+    if (r.timeSpentSeconds !== undefined) {
+      topicMap[r.topicId].totalTime += r.timeSpentSeconds;
+      topicMap[r.topicId].timeCount++;
+    }
   });
 
   const perTopic = Object.entries(topicMap).map(([id, v]) => ({
@@ -187,6 +201,8 @@ app.get("/api/admin/stats", adminAuth, (req, res) => {
     avgPostConfidence: Number((v.totalPost / v.count).toFixed(2)),
     avgDifficulty: Number((v.totalDiff / v.count).toFixed(2)),
     avgGain: Number(((v.totalPost - v.totalPre) / v.count).toFixed(2)),
+    avgQuizScore: v.quizCount > 0 ? Number((v.totalQuiz / v.quizCount).toFixed(1)) : null,
+    avgTimeSpent: v.timeCount > 0 ? Math.round(v.totalTime / v.timeCount) : null,
   }));
 
   // Learning mode distribution
@@ -211,6 +227,16 @@ app.get("/api/admin/stats", adminAuth, (req, res) => {
   const avgPreConfidence = Number((data.reduce((s, r) => s + r.preConfidence, 0) / data.length).toFixed(2));
   const avgPostConfidence = Number((data.reduce((s, r) => s + r.postConfidence, 0) / data.length).toFixed(2));
   const avgDifficulty = Number((data.reduce((s, r) => s + r.difficultyRating, 0) / data.length).toFixed(2));
+  
+  const recordsWithQuiz = data.filter(r => r.quizScore !== undefined);
+  const avgQuizScore = recordsWithQuiz.length > 0 
+    ? Number((recordsWithQuiz.reduce((s, r) => s + r.quizScore!, 0) / recordsWithQuiz.length).toFixed(1))
+    : null;
+    
+  const recordsWithTime = data.filter(r => r.timeSpentSeconds !== undefined);
+  const avgTimeSpent = recordsWithTime.length > 0
+    ? Math.round(recordsWithTime.reduce((s, r) => s + r.timeSpentSeconds!, 0) / recordsWithTime.length)
+    : null;
 
   res.json({
     success: true,
@@ -220,6 +246,8 @@ app.get("/api/admin/stats", adminAuth, (req, res) => {
       avgPreConfidence,
       avgPostConfidence,
       avgDifficulty,
+      avgQuizScore,
+      avgTimeSpent,
       perTopic,
       modeCounts,
       timeline,
@@ -245,6 +273,8 @@ app.post("/api/telemetry", (req, res) => {
     difficultyRating,
     feedbackText,
     preferredLearningMode,
+    quizScore,
+    timeSpentSeconds,
   } = req.body;
 
   if (!topicId || preConfidence === undefined || postConfidence === undefined) {
@@ -264,6 +294,9 @@ app.post("/api/telemetry", (req, res) => {
     feedbackText: feedbackText || "",
     preferredLearningMode: preferredLearningMode || "Simulation",
   };
+  
+  if (quizScore !== undefined) newRecord.quizScore = Number(quizScore);
+  if (timeSpentSeconds !== undefined) newRecord.timeSpentSeconds = Number(timeSpentSeconds);
 
   currentData.push(newRecord);
   saveTelemetry(currentData);
