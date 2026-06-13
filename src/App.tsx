@@ -64,15 +64,18 @@ export default function App() {
 
   // Load telemetry logs from backend
   const fetchTelemetryLogs = async () => {
+    if (!studentName) return; // Don't fetch if not logged in
     try {
       const response = await fetch("/api/telemetry");
       const json = await response.json();
       if (json.success) {
-        setTelemetry(json.data);
+        // Only load the progress for the current student
+        const myData = json.data.filter((r: TelemetryRecord) => r.studentName === studentName);
+        setTelemetry(myData);
         
         // Parse logs to unlock previously evaluated topics
         const existingPreConf: Record<string, number> = {};
-        json.data.forEach((r: TelemetryRecord) => {
+        myData.forEach((r: TelemetryRecord) => {
           existingPreConf[r.topicId] = r.preConfidence;
         });
         setPreConfidenceMap((prev) => ({ ...prev, ...existingPreConf }));
@@ -84,7 +87,7 @@ export default function App() {
 
   useEffect(() => {
     fetchTelemetryLogs();
-  }, []);
+  }, [studentName]);
 
   // Compute currently unlocked & fully completed topics sets
   const unlockedTopics = new Set<string>(Object.keys(preConfidenceMap));
@@ -155,20 +158,14 @@ export default function App() {
   const handleResetAllData = async () => {
     if (
       window.confirm(
-        "Are you sure you want to clear your learning portfolio? This will remove all completed classrooms from your portfolio record."
+        "Are you sure you want to log out and clear your local session?"
       )
     ) {
-      try {
-        const response = await fetch("/api/telemetry/reset", { method: "POST" });
-        const json = await response.json();
-        if (json.success) {
-          setTelemetry([]);
-          setPreConfidenceMap({});
-          setActiveTab("dashboard");
-        }
-      } catch (err) {
-        console.error("Failed to clear local student records:", err);
-      }
+      localStorage.removeItem("studentName");
+      setStudentName("");
+      setTelemetry([]);
+      setPreConfidenceMap({});
+      setActiveTab("dashboard");
     }
   };
 
