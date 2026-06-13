@@ -379,7 +379,8 @@ ${topicPromptContext}`;
 
 async function startServer() {
   if (process.env.NODE_ENV !== "production" && !process.env.VERCEL) {
-    const { createServer: createViteServer } = await import("vite");
+    const viteMod = "vite";
+    const { createServer: createViteServer } = await import(/* @vite-ignore */ viteMod);
     const vite = await createViteServer({
       server: { middlewareMode: true },
       appType: "spa",
