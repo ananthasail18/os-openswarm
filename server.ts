@@ -403,8 +403,8 @@ async function startServer() {
 }
 
 // Export for Vercel Serverless Functions
-if (process.env.VERCEL) {
-  module.exports = app;
-} else {
+export default app;
+
+if (!process.env.VERCEL) {
   startServer();
 }
