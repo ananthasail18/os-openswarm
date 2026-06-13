@@ -54,6 +54,27 @@ export const TOPICS: Record<string, TopicInfo> = {
         options: ["10000", "1808", "4096", "12"],
         answerIndex: 1,
         explanation: "10000 / 4096 = 2 (Page 2), and 10000 % 4096 = 1808 (Offset)."
+      },
+      {
+        id: 2,
+        question: "Which of the following is an advantage of paging?",
+        options: ["Eliminates internal fragmentation","Eliminates external fragmentation","Reduces memory size","Eliminates page faults"],
+        answerIndex: 1,
+        explanation: "Paging divides memory into fixed-size frames, which eliminates external fragmentation, although internal fragmentation can still occur within a page."
+      },
+      {
+        id: 3,
+        question: "What is a 'page frame'?",
+        options: ["A contiguous block of virtual memory","A fixed-size block of physical memory","A section of the hard drive","A register in the CPU"],
+        answerIndex: 1,
+        explanation: "A page frame is a fixed-length block of physical memory (RAM) into which a page of logical memory is loaded."
+      },
+      {
+        id: 4,
+        question: "If a logical address space is 2^32 bytes and the page size is 4KB (2^12 bytes), how many pages are there?",
+        options: ["2^12","2^20","2^24","2^32"],
+        answerIndex: 1,
+        explanation: "The number of pages is the logical address space divided by the page size: 2^32 / 2^12 = 2^20 pages."
       }
     ],
     mindMap: "Memory Management -> Non-contiguous -> Paging -> [Pages (Logical), Frames (Physical), Page Table]"
@@ -94,6 +115,27 @@ export const TOPICS: Record<string, TopicInfo> = {
         ],
         answerIndex: 1,
         explanation: "Multi-level page tables divide the table into pages and map them using an outer-level directory. This allows the system to load only necessary parts of the mapping table into memory, saving massive amounts of RAM."
+      },
+      {
+        id: 2,
+        question: "What is the purpose of the 'valid/invalid' bit in a page table entry?",
+        options: ["To check if the page is modified","To check if the page is in physical memory","To determine if the page is read-only","To specify the privilege level"],
+        answerIndex: 1,
+        explanation: "The valid/invalid bit indicates whether the corresponding page is currently loaded in a valid physical frame."
+      },
+      {
+        id: 3,
+        question: "Why might a system use a multi-level page table?",
+        options: ["To decrease memory access time","To reduce the amount of physical memory used by the page table itself","To increase the size of pages","To eliminate page faults"],
+        answerIndex: 1,
+        explanation: "A multi-level page table allows the page table itself to be paged, saving physical memory since unused portions of the page table don't need to be kept in RAM."
+      },
+      {
+        id: 4,
+        question: "In an inverted page table, how many entries are there?",
+        options: ["One per virtual page","One per active process","One per physical memory frame","One per logical address"],
+        answerIndex: 2,
+        explanation: "An inverted page table has one entry for each physical memory frame, rather than one per virtual page, greatly reducing the memory overhead for the table."
       }
     ],
     mindMap: "Page Tables -> [Hierarchical / Multilevel, Inverted, Hash-based] -> Maps Page to Frame"
@@ -143,6 +185,27 @@ export const TOPICS: Record<string, TopicInfo> = {
         options: ["p=2, d=0", "p=2, d=2", "p=1, d=2050", "p=4, d=98"],
         answerIndex: 1,
         explanation: "Page 'p' = 4098 / 2048 = 2. Offset 'd' = 4098 % 2048 = 2. So p=2, d=2."
+      },
+      {
+        id: 2,
+        question: "During address translation, the logical address is divided into:",
+        options: ["Process ID and Thread ID","Page Number and Page Offset","Segment Number and Base","Frame Number and Offset"],
+        answerIndex: 1,
+        explanation: "A logical address in a paging system is split into a Page Number (to look up the frame in the page table) and a Page Offset (to find the exact byte within that frame)."
+      },
+      {
+        id: 3,
+        question: "If the page size is 1024 bytes, how many bits are required for the page offset?",
+        options: ["8 bits","10 bits","12 bits","16 bits"],
+        answerIndex: 1,
+        explanation: "1024 is 2^10, so 10 bits are needed to address every individual byte within a single 1024-byte page."
+      },
+      {
+        id: 4,
+        question: "Which hardware component performs the logical-to-physical address translation at runtime?",
+        options: ["The ALU","The MMU (Memory Management Unit)","The Hard Disk Controller","The L1 Cache"],
+        answerIndex: 1,
+        explanation: "The MMU is the dedicated hardware component that intercepts logical addresses from the CPU and translates them into physical addresses using the page table."
       }
     ],
     mindMap: "Address Translation -> MMU -> Virtual Address (p, d) -> Table Lookup -> Physical Address (f, d)"
@@ -198,6 +261,27 @@ export const TOPICS: Record<string, TopicInfo> = {
         ],
         answerIndex: 1,
         explanation: "Offset d=450 is less than segment limit 1000. It is valid, and the physical location is Base(1400) + d(450) = 1850."
+      },
+      {
+        id: 2,
+        question: "Unlike paging, segmentation divides memory into:",
+        options: ["Fixed-size frames","Variable-sized segments based on logical program divisions","Equal-sized blocks","Cache lines"],
+        answerIndex: 1,
+        explanation: "Segmentation reflects the logical structure of a program (e.g., separating code, data, and stack into their own variable-sized segments)."
+      },
+      {
+        id: 3,
+        question: "A segment table entry contains:",
+        options: ["A page frame number","A segment base address and a limit (length)","A virtual memory pointer","A MAC address"],
+        answerIndex: 1,
+        explanation: "Each entry in a segment table must specify where the segment begins in physical memory (base) and how large it is (limit) to prevent out-of-bounds access."
+      },
+      {
+        id: 4,
+        question: "Which of the following is a potential drawback of pure segmentation?",
+        options: ["Internal fragmentation","External fragmentation","Slow CPU calculations","Requires too much L3 cache"],
+        answerIndex: 1,
+        explanation: "Because segments are variable in size, allocating and deallocating them over time leaves irregularly sized holes in physical memory, leading to external fragmentation."
       }
     ],
     mindMap: "Segmentation -> Programmer View -> [Stack, Code, Heap] -> Segment Table (Base, Limit) -> Fault Guard"
@@ -238,6 +322,27 @@ export const TOPICS: Record<string, TopicInfo> = {
         options: ["Paging", "Static partitioning", "First-fit partitioning", "Stack compilation"],
         answerIndex: 0,
         explanation: "Paging entirely avoids external fragmentation because logical memory is mapped into arbitrary, non-contiguous physical page frames, so free memory doesn't need to be contiguous."
+      },
+      {
+        id: 2,
+        question: "Internal fragmentation occurs when:",
+        options: ["Allocated memory is slightly larger than requested memory","Free memory blocks are too small to be useful","The page table is too large","Processes are swapped to disk rapidly"],
+        answerIndex: 0,
+        explanation: "Internal fragmentation happens when a process needs slightly less memory than the fixed-size block (like a page) allocated to it, wasting the remaining space inside that block."
+      },
+      {
+        id: 3,
+        question: "Which memory management scheme suffers primarily from external fragmentation?",
+        options: ["Pure Paging","Pure Segmentation","Virtual Memory","TLB Caching"],
+        answerIndex: 1,
+        explanation: "Pure segmentation allocates variable-sized blocks, which eventually causes free memory to be broken up into small, non-contiguous holes (external fragmentation)."
+      },
+      {
+        id: 4,
+        question: "What process is used to resolve external fragmentation by shifting memory contents?",
+        options: ["Swapping","Compaction","Paging","Thrashing"],
+        answerIndex: 1,
+        explanation: "Compaction involves physically moving allocated blocks of memory together so that all free space merges into one large contiguous block."
       }
     ],
     mindMap: "Fragmentation -> [External (Holes between blocks), Internal (Leftovers within frames)] -> Resolution via [Compaction, Paging]"
@@ -274,6 +379,27 @@ export const TOPICS: Record<string, TopicInfo> = {
         options: ["100KB", "500KB", "200KB", "Doesn't allocate"],
         answerIndex: 1,
         explanation: "First Fit scans from the start. 100KB is too small. 500KB is large enough, so it immediately allocates inside the 500KB hole, leaving a remaining free partition of 350KB."
+      },
+      {
+        id: 2,
+        question: "What is the primary advantage of the First-Fit allocation strategy?",
+        options: ["It always finds the smallest hole","It leaves the largest possible remaining holes","It is generally fast because it stops at the first valid hole","It prevents internal fragmentation entirely"],
+        answerIndex: 2,
+        explanation: "First-Fit simply searches from the beginning and stops as soon as it finds a large enough hole, making it computationally faster than strategies that must scan all holes."
+      },
+      {
+        id: 3,
+        question: "Over time, First-Fit allocation tends to accumulate small holes at:",
+        options: ["The beginning of the memory space","The end of the memory space","Inside the OS kernel space","Inside the cache"],
+        answerIndex: 0,
+        explanation: "Because First-Fit always starts searching from the beginning, the lower memory addresses get fragmented into smaller holes over time while larger holes remain at the higher addresses."
+      },
+      {
+        id: 4,
+        question: "Compared to Best-Fit, First-Fit is generally:",
+        options: ["Slower and causes more fragmentation","Faster and causes roughly similar external fragmentation","Slower but causes less internal fragmentation","Faster and eliminates external fragmentation"],
+        answerIndex: 1,
+        explanation: "First-Fit is faster because it doesn't need to scan the entire free list, and in practice, it often performs similarly or even slightly better than Best-Fit regarding overall storage utilization."
       }
     ],
     mindMap: "First Fit -> Scan from top -> Immediate Match Allocation -> Highly Speed Efficient"
@@ -310,6 +436,27 @@ export const TOPICS: Record<string, TopicInfo> = {
         options: ["100KB", "500KB", "200KB", "Splits the 100KB block"],
         answerIndex: 2,
         explanation: "It searches all. 100KB is too small. Both 200KB and 500KB are big enough. 200KB is the smallest suitable block, yielding the smallest remaining gap (50KB), so Best Fit selects 200KB."
+      },
+      {
+        id: 2,
+        question: "What is a major disadvantage of the Best-Fit strategy?",
+        options: ["It wastes the most memory","It creates the largest leftover holes","It requires searching the entire free list and creates tiny, unusable leftover holes","It only works with fixed-size pages"],
+        answerIndex: 2,
+        explanation: "Best-Fit must examine every free block to find the tightest fit, which is slow. Furthermore, the leftover space is usually so small that it cannot be used by any other process."
+      },
+      {
+        id: 3,
+        question: "If a process requests 12KB, and the free holes are 10KB, 20KB, 15KB, and 30KB, which hole will Best-Fit choose?",
+        options: ["10KB","20KB","15KB","30KB"],
+        answerIndex: 2,
+        explanation: "Best-Fit chooses the smallest hole that is large enough to satisfy the request. 15KB is the tightest fit for 12KB."
+      },
+      {
+        id: 4,
+        question: "Does Best-Fit completely eliminate external fragmentation?",
+        options: ["Yes, because it fits processes perfectly","No, it actually exacerbates external fragmentation by leaving tiny gaps","Yes, but it causes internal fragmentation","No, because it uses fixed-size frames"],
+        answerIndex: 1,
+        explanation: "Best-Fit leaves behind leftover segments that are incredibly small. Over time, memory becomes littered with these tiny, unusable fragments."
       }
     ],
     mindMap: "Best Fit -> Search All -> SNUG-FIT (Min Leftovers) -> Saves Large Holes -> High computation cost"
@@ -345,6 +492,27 @@ export const TOPICS: Record<string, TopicInfo> = {
         options: ["100KB", "500KB", "200KB", "Nowhere"],
         answerIndex: 1,
         explanation: "Worst Fit chooses the absolute largest block. In this case, 500KB is the largest, leaving a remainder block of 350KB."
+      },
+      {
+        id: 2,
+        question: "What is the rationale behind the Worst-Fit allocation strategy?",
+        options: ["To maximize internal fragmentation","To leave leftover holes that are large enough to be useful for other processes","To speed up allocation time","To group processes by size"],
+        answerIndex: 1,
+        explanation: "By allocating the largest available hole, Worst-Fit ensures that the leftover piece of memory is still large enough to potentially satisfy a future memory request."
+      },
+      {
+        id: 3,
+        question: "If a process requests 10KB, and holes of 12KB, 25KB, and 30KB are available, which does Worst-Fit select?",
+        options: ["12KB","25KB","30KB","It rejects the request"],
+        answerIndex: 2,
+        explanation: "Worst-Fit always scans the entire list and selects the absolutely largest available hole, which is 30KB."
+      },
+      {
+        id: 4,
+        question: "In practical simulations, Worst-Fit is generally considered:",
+        options: ["The best performing strategy","The worst performing strategy in terms of both speed and storage utilization","The fastest strategy","Equivalent to First-Fit"],
+        answerIndex: 1,
+        explanation: "Despite its logical premise, Worst-Fit quickly breaks down the largest contiguous blocks of memory, making it impossible to satisfy subsequent large requests."
       }
     ],
     mindMap: "Worst Fit -> Search All -> Select LARGEST Block -> Keeps leftovers large -> Depletes mega-slots"
@@ -399,6 +567,27 @@ export const TOPICS: Record<string, TopicInfo> = {
         ],
         answerIndex: 1,
         explanation: "Since only actively utilized pages are residing in physical RAM, demand paging supports executing giant processes using modest amounts of physical memory."
+      },
+      {
+        id: 2,
+        question: "What is the primary benefit of demand paging?",
+        options: ["It requires zero disk I/O","It allows programs larger than physical RAM to execute","It eliminates page faults","It speeds up the CPU clock rate"],
+        answerIndex: 1,
+        explanation: "By only loading pages as they are actually needed, demand paging allows a system to execute processes whose total virtual memory size far exceeds the available physical RAM."
+      },
+      {
+        id: 3,
+        question: "What happens when a CPU references a page that is NOT currently in RAM?",
+        options: ["The CPU crashes","A segmentation fault occurs","A page fault trap is generated","The TLB clears itself"],
+        answerIndex: 2,
+        explanation: "A page fault is an interrupt/trap raised by the hardware (MMU) when a program accesses a valid virtual page that is currently marked as invalid (swapped out) in the page table."
+      },
+      {
+        id: 4,
+        question: "In pure demand paging, how many pages are loaded when a process first begins execution?",
+        options: ["All of them","Half of them","Zero pages","Only the data segment"],
+        answerIndex: 2,
+        explanation: "Pure demand paging starts execution with absolutely zero pages in memory. The first instruction immediately causes a page fault, bringing in the initial code page."
       }
     ],
     mindMap: "Demand Paging -> Lazy Loading -> Valid/Invalid Bit -> Fault triggers Disk Fetch"
@@ -444,6 +633,27 @@ export const TOPICS: Record<string, TopicInfo> = {
         options: ["Updating the page table registers", "Disk I/O read/write operation", "Halting CPU register values", "Checking the valid/invalid bit"],
         answerIndex: 1,
         explanation: "Reading data from mechanical disk or flash swap space takes milliseconds, which is thousands of times slower than microsecond CPU or RAM table manipulations, forming the ultimate latency bottleneck."
+      },
+      {
+        id: 2,
+        question: "Which entity is responsible for handling a page fault trap?",
+        options: ["The compiler","The CPU scheduler","The Operating System Kernel","The TLB hardware"],
+        answerIndex: 2,
+        explanation: "The OS kernel intercepts the page fault trap, pauses the process, fetches the required page from disk, updates the page table, and then resumes the process."
+      },
+      {
+        id: 3,
+        question: "If a page fault occurs but there are no free frames in physical memory, what must the OS do?",
+        options: ["Terminate the process","Execute a page replacement algorithm to evict an existing page","Expand physical RAM","Ignore the request"],
+        answerIndex: 1,
+        explanation: "The OS must select a 'victim' page currently in memory, write it back to disk (if modified), and load the newly requested page into that freed frame."
+      },
+      {
+        id: 4,
+        question: "What is the role of the 'dirty bit' (modify bit) during page fault handling?",
+        options: ["It indicates the page contains a virus","It tells the OS whether the victim page needs to be written back to disk before eviction","It prevents the page from being evicted","It speeds up disk I/O"],
+        answerIndex: 1,
+        explanation: "If the dirty bit is set, the page was modified in RAM. It must be written to the swap file on disk before being replaced so data isn't lost. If it's not dirty, the OS can just overwrite it."
       }
     ],
     mindMap: "Reference Fault -> OS Trap -> Disk Loc -> Load Page -> Update Table to V -> Restart CPU Instr"
@@ -480,6 +690,27 @@ export const TOPICS: Record<string, TopicInfo> = {
         options: ["4", "5", "6", "3"],
         answerIndex: 2,
         explanation: "1(F), 2(F), 3(F). Next is 4: evicts oldest (1), frames=[4, 2, 3] (F). Next is 1: evicts oldest (2), frames=[4, 1, 3] (F). Next is 2: evicts oldest (3), frames=[4, 1, 2] (F). Total page faults = 6."
+      },
+      {
+        id: 2,
+        question: "How does the FIFO page replacement algorithm select a victim page?",
+        options: ["It selects the page used least recently","It selects the page that will not be used for the longest time","It selects the oldest page brought into memory","It selects the page with the fewest accesses"],
+        answerIndex: 2,
+        explanation: "FIFO uses a simple queue. The page that was loaded into memory first (the oldest) is always at the head of the queue and gets evicted first."
+      },
+      {
+        id: 3,
+        question: "What is Belady's Anomaly?",
+        options: ["When increasing physical frames causes MORE page faults instead of fewer","When the CPU speeds up unexpectedly","When LRU performs worse than FIFO","When pages refuse to swap out"],
+        answerIndex: 0,
+        explanation: "Belady's Anomaly is a phenomenon where increasing the number of physical page frames actually increases the total number of page faults for certain access patterns under FIFO."
+      },
+      {
+        id: 4,
+        question: "Why does FIFO sometimes perform poorly?",
+        options: ["It requires complex hardware","It often evicts heavily used pages simply because they were loaded a long time ago","It cannot be implemented in software","It requires predicting the future"],
+        answerIndex: 1,
+        explanation: "FIFO blindly evicts the oldest page. If that oldest page contains frequently accessed core variables, it will cause an immediate page fault to bring it right back in."
       }
     ],
     mindMap: "FIFO Replacement -> Evict Oldest Loaded -> Chronological Queue -> Weakness: Belady's Anomaly"
@@ -516,6 +747,27 @@ export const TOPICS: Record<string, TopicInfo> = {
         options: ["1", "2", "3", "None"],
         answerIndex: 1,
         explanation: "Initial state: [1, 2, 3]. Access 1: updates 1 as most recent, frames queue order = [2, 3, 1]. When 4 arrives, 2 is the least recently accessed page, so 2 is swapped out to load 4."
+      },
+      {
+        id: 2,
+        question: "What principle does the LRU (Least Recently Used) algorithm rely on?",
+        options: ["Spatial locality","Temporal locality","First in, first out","Random probability"],
+        answerIndex: 1,
+        explanation: "LRU relies on temporal locality—the assumption that pages accessed recently will likely be accessed again soon, and pages not accessed for a long time are safe to evict."
+      },
+      {
+        id: 3,
+        question: "Does LRU suffer from Belady's Anomaly?",
+        options: ["Yes, always","Only for very small memory sizes","No, LRU is a stack algorithm and is immune to Belady's Anomaly","Yes, when combined with FIFO"],
+        answerIndex: 2,
+        explanation: "Because LRU operates as a 'stack algorithm', the set of pages in a smaller memory size is always a strict subset of the pages in a larger memory size, guaranteeing no Belady's Anomaly."
+      },
+      {
+        id: 4,
+        question: "What is a major challenge in implementing pure LRU?",
+        options: ["It causes thrashing","It requires updating a timestamp or stack on EVERY single memory reference","It is conceptually too complex","It only works with segmentation"],
+        answerIndex: 1,
+        explanation: "To know the exact 'least recently used' page, the hardware must track the access time of every page on every memory read/write, which adds significant overhead."
       }
     ],
     mindMap: "LRU Replacement -> Temporal Locality -> Evict Least Recently Touched -> Stack-based (No Belady)"
@@ -556,6 +808,27 @@ export const TOPICS: Record<string, TopicInfo> = {
         ],
         answerIndex: 1,
         explanation: "Optimal replacement provides the lowest possible boundary of page faults. It is used exclusively as a mathematical benchmark to measure how close real algorithms (like LRU) get to absolute perfection."
+      },
+      {
+        id: 2,
+        question: "Why is the Optimal Page Replacement algorithm also called 'Clairvoyant'?",
+        options: ["It predicts the future using machine learning","It requires perfect advance knowledge of all future memory references","It is completely random","It never causes a page fault"],
+        answerIndex: 1,
+        explanation: "It requires knowing exactly which pages will be needed in the future, which is impossible in a dynamic, real-world OS environment."
+      },
+      {
+        id: 3,
+        question: "If Optimal Replacement is impossible to implement, why is it studied?",
+        options: ["To confuse computer science students","As a theoretical benchmark to evaluate how well practical algorithms (like LRU) perform","Because it is used in quantum computers","Because it works for segmentation"],
+        answerIndex: 1,
+        explanation: "Optimal replacement provides the mathematically lowest possible number of page faults. OS developers compare their new algorithms to OPT to see how close to 'perfect' they are."
+      },
+      {
+        id: 4,
+        question: "Under the Optimal algorithm, which page is selected for eviction?",
+        options: ["The oldest page","The most recently used page","The page that will not be needed for the longest time in the future","The page with the smallest size"],
+        answerIndex: 2,
+        explanation: "OPT looks forward in time and evicts the page whose next required access is furthest away in the future sequence."
       }
     ],
     mindMap: "Optimal Page Replacement -> Future Knowledge -> Evict longest-distance forward -> Benchmark limit"
@@ -610,6 +883,27 @@ export const TOPICS: Record<string, TopicInfo> = {
         ],
         answerIndex: 1,
         explanation: "When active processes wait on disk reads, CPU utilization drops. The OS incorrectly assumes the system is underutilized and introduces new processes. These new processes take frames from active ones, leading to immediate cascading page faults."
+      },
+      {
+        id: 2,
+        question: "What is the direct consequence of a system entering a Thrashing state?",
+        options: ["Disk I/O plummets","CPU utilization drops to near zero because processes are constantly waiting for disk swaps","The CPU overheats","Memory automatically expands"],
+        answerIndex: 1,
+        explanation: "During thrashing, active processes spend all their time waiting for pages to load from the slow disk. Consequently, the CPU sits idle waiting for I/O to finish."
+      },
+      {
+        id: 3,
+        question: "What is a 'Working Set' in the context of thrashing?",
+        options: ["The set of physical frames available","The subset of virtual pages actively required by a process to execute without faulting","The total size of the hard drive","The TLB entries"],
+        answerIndex: 1,
+        explanation: "A process's working set is the cluster of pages it is actively using at a given moment. If it doesn't have enough frames to hold its working set, it will thrash."
+      },
+      {
+        id: 4,
+        question: "How might an OS mistakenly make thrashing worse?",
+        options: ["By turning off the monitor","By noticing low CPU utilization and starting MORE processes to keep the CPU busy","By increasing the page size","By utilizing LRU replacement"],
+        answerIndex: 1,
+        explanation: "When thrashing drops CPU utilization, a naive OS scheduler might think 'the CPU is idle, let's load more programs'. This further decreases the frames available per process, exacerbating the thrashing."
       }
     ],
     mindMap: "Oversubbed working sets -> Hyper-faulting -> 90%+ Disk wait -> Thrashing collapse -> Suspend processes"
@@ -660,6 +954,27 @@ export const TOPICS: Record<string, TopicInfo> = {
         options: ["120ns", "140ns", "220ns", "180ns"],
         answerIndex: 1,
         explanation: "EAT = 0.8 * (20 + 100) + 0.2 * (20 + 200) = 0.8 * 120 + 0.2 * 220 = 96 + 44 = 140ns."
+      },
+      {
+        id: 2,
+        question: "What happens during a 'TLB Miss'?",
+        options: ["The system crashes","The memory request is cancelled","The hardware must do a full page table lookup in main memory to find the translation","The CPU switches to another process"],
+        answerIndex: 2,
+        explanation: "If the address mapping isn't in the fast TLB cache (a miss), the MMU must slowly read the page table located in standard RAM to find the physical frame number."
+      },
+      {
+        id: 3,
+        question: "Why doesn't the TLB hold the entire page table?",
+        options: ["Because it's impossible","Because TLB hardware (associative memory) is extremely fast but very expensive and power-hungry, so it is kept small","Because the OS prevents it","Because it would slow down the CPU"],
+        answerIndex: 1,
+        explanation: "TLBs are built from highly specialized associative cache memory that can be searched in parallel in one clock cycle. This hardware is too expensive to scale to millions of entries."
+      },
+      {
+        id: 4,
+        question: "In a system with an Effective Access Time (EAT) calculation, improving the TLB Hit Ratio has what effect?",
+        options: ["It increases EAT","It significantly decreases EAT (makes memory access faster)","It has no effect on EAT","It increases disk usage"],
+        answerIndex: 1,
+        explanation: "Because a TLB hit is much faster than a TLB miss, a higher hit ratio dramatically pulls the average Effective Access Time down closer to the speed of a single RAM access."
       }
     ],
     mindMap: "TLB Cache check -> [Hit: Direct RAM read, Miss: Page Table RAM fetch + target RAM read] -> EAT average"
