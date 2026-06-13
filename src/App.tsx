@@ -316,8 +316,8 @@ export default function App() {
                     {[
                       { key: "sim", name: "Visual Simulator" },
                       { key: "slides", name: "Syllabus Slides" },
-                      { key: "quiz", name: "Practice Tests" },
                       { key: "cards", name: "Briefing Cards" },
+                      { key: "quiz", name: "Practice Tests" },
                     ].map((tab) => (
                       <button
                         key={tab.key}
@@ -539,13 +539,11 @@ export default function App() {
                                           ...p,
                                           [selectedTopicId]: Math.max(p[selectedTopicId] || 0, percentage)
                                         }));
-                                        alert(
-                                          `Assessment Complete! Your practice performance: ${finalScore} / ${total} correct. (${percentage}%)`
-                                        );
                                         setSelectedAnswerIdx(null);
                                         setIsQuizSubmitted(false);
                                         setActiveQuestionIdx(0);
                                         setScore(0);
+                                        setIsPostWizardOpen(true);
                                       }
                                     }}
                                     className="py-2 px-5 bg-slate-905 hover:bg-slate-950 text-white rounded-lg text-xs font-bold cursor-pointer"
