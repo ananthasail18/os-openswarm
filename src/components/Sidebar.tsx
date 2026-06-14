@@ -4,7 +4,7 @@
  */
 
 import React from "react";
-import { LayoutDashboard, BookOpen, MessageSquare, GraduationCap, Trophy, RefreshCw } from "lucide-react";
+import { LayoutDashboard, BookOpen, MessageSquare, GraduationCap, Trophy, LogOut, User } from "lucide-react";
 import { TopicId } from "../types";
 
 interface SidebarProps {
@@ -13,6 +13,7 @@ interface SidebarProps {
   completedTopics: Set<TopicId>;
   allTopicsCount: number;
   onResetData?: () => void;
+  studentName: string;
 }
 
 export default function Sidebar({
@@ -21,11 +22,12 @@ export default function Sidebar({
   completedTopics,
   allTopicsCount,
   onResetData,
+  studentName,
 }: SidebarProps) {
   return (
     <aside className="w-80 border-r border-slate-200 bg-white flex flex-col h-screen overflow-y-auto shrink-0 select-none">
       {/* Branding Header */}
-      <div className="p-6 border-b border-slate-100">
+      <div className="p-6 border-b border-slate-100 flex flex-col gap-4">
         <div className="flex items-center gap-3">
           <div className="h-10 w-10 rounded-xl bg-slate-900 flex items-center justify-center text-white shrink-0 shadow-sm">
             <GraduationCap className="h-5 w-5" />
@@ -37,6 +39,17 @@ export default function Sidebar({
             <p className="text-xs text-slate-500 font-medium">
               Pedagogical Simulator
             </p>
+          </div>
+        </div>
+        
+        {/* User Badge */}
+        <div className="flex items-center gap-2 px-3 py-2 bg-slate-50 border border-slate-150 rounded-lg">
+          <div className="h-6 w-6 bg-indigo-100 text-indigo-600 rounded-full flex items-center justify-center shrink-0">
+            <User className="h-3.5 w-3.5" />
+          </div>
+          <div className="flex flex-col min-w-0">
+            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider leading-none">Logged in as</span>
+            <span className="text-xs font-semibold text-slate-700 truncate">{studentName}</span>
           </div>
         </div>
       </div>
@@ -156,10 +169,10 @@ export default function Sidebar({
         {onResetData && (
           <button
             onClick={onResetData}
-            className="w-full mt-5 flex items-center justify-center gap-2 px-3 py-1.5 rounded-md border border-slate-200 text-slate-500 hover:bg-white hover:text-slate-800 transition-colors text-xs font-medium cursor-pointer"
+            className="w-full mt-5 flex items-center justify-center gap-2 px-3 py-2.5 rounded-md border border-slate-200 text-slate-500 hover:bg-red-50 hover:text-red-600 hover:border-red-200 transition-colors text-xs font-medium cursor-pointer"
           >
-            <RefreshCw className="h-3.5 w-3.5" />
-            <span>Reset Student Data</span>
+            <LogOut className="h-3.5 w-3.5" />
+            <span>Log Out</span>
           </button>
         )}
       </div>

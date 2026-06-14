@@ -30,6 +30,18 @@ interface TelemetryRecord {
   timeSpentSeconds?: number;
 }
 
+interface QuizAttemptRecord {
+  id: string;
+  timestamp: string;
+  studentName?: string;
+  studentUid?: string;
+  topicId: string;
+  topicTitle: string;
+  attemptScore: number;
+  contentUsed: string[];
+  improvement?: number | null;
+}
+
 interface PerTopicStat {
   topicId: string;
   topicTitle: string;
@@ -206,6 +218,9 @@ function LoginScreen({ onLogin }: { onLogin: (token: string) => void }) {
 
 // ─── Main Admin Dashboard ─────────────────────────────────────────────────────
 
+import { db } from "../firebase";
+import { collection, getDocs, deleteDoc, doc, query, orderBy } from "firebase/firestore";
+
 type SortField = "topicTitle" | "submissions" | "avgPreConfidence" | "avgPostConfidence" | "avgDifficulty" | "avgGain" | "avgQuizScore" | "avgTimeSpent";
 type SortDir = "asc" | "desc";
 
@@ -213,39 +228,137 @@ export default function AdminDashboard() {
   const [token, setToken] = useState<string | null>(null);
   const [stats, setStats] = useState<AdminStats | null>(null);
   const [records, setRecords] = useState<TelemetryRecord[]>([]);
+  const [quizAttempts, setQuizAttempts] = useState<QuizAttemptRecord[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [activeSection, setActiveSection] = useState<"overview" | "topics" | "log">("overview");
+  const [activeSection, setActiveSection] = useState<"overview" | "topics" | "log" | "attempts">("overview");
   const [sortField, setSortField] = useState<SortField>("submissions");
   const [sortDir, setSortDir] = useState<SortDir>("desc");
   const [filterMode, setFilterMode] = useState<string>("all");
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [lastRefreshed, setLastRefreshed] = useState<Date | null>(null);
 
-  const headers = token ? { Authorization: `Bearer ${token}` } : {};
-
-  const fetchAll = useCallback(async (tok: string) => {
+  const fetchAll = useCallback(async () => {
     setLoading(true);
     setError("");
     try {
-      const [statsRes, telRes] = await Promise.all([
-        fetch("/api/admin/stats", { headers: { Authorization: `Bearer ${tok}` } }),
-        fetch("/api/admin/telemetry", { headers: { Authorization: `Bearer ${tok}` } }),
-      ]);
-      const statsJson = await statsRes.json();
-      const telJson = await telRes.json();
-      if (statsJson.success) setStats(statsJson.stats);
-      if (telJson.success) setRecords(telJson.data);
+      // 1. Fetch raw telemetry from Firestore
+      const q = query(collection(db, "telemetry"), orderBy("timestamp", "asc"));
+      const snapshot = await getDocs(q);
+      const data: TelemetryRecord[] = [];
+      snapshot.forEach(d => {
+        data.push({ id: d.id, ...d.data() } as TelemetryRecord);
+      });
+      setRecords(data);
+
+      const q2 = query(collection(db, "quiz_attempts"), orderBy("timestamp", "asc"));
+      const snap2 = await getDocs(q2);
+      const attemptsData: QuizAttemptRecord[] = [];
+      snap2.forEach(d => {
+        attemptsData.push({ id: d.id, ...d.data() } as QuizAttemptRecord);
+      });
+      
+      const previousScores: Record<string, number> = {};
+      const processedAttempts = attemptsData.map(a => {
+        const key = `${a.studentUid}_${a.topicId}`;
+        let improvement = null;
+        if (previousScores[key] !== undefined) {
+          improvement = a.attemptScore - previousScores[key];
+        }
+        previousScores[key] = a.attemptScore;
+        return { ...a, improvement };
+      });
+      setQuizAttempts(processedAttempts);
+
+      // 2. Aggregate stats
+      if (data.length === 0) {
+        setStats(null);
+      } else {
+        const topicMap: Record<string, { title: string; count: number; totalPre: number; totalPost: number; totalDiff: number; totalQuiz: number; quizCount: number; totalTime: number; timeCount: number }> = {};
+        data.forEach((r) => {
+          if (!topicMap[r.topicId]) {
+            topicMap[r.topicId] = { title: r.topicTitle, count: 0, totalPre: 0, totalPost: 0, totalDiff: 0, totalQuiz: 0, quizCount: 0, totalTime: 0, timeCount: 0 };
+          }
+          topicMap[r.topicId].count++;
+          topicMap[r.topicId].totalPre += r.preConfidence;
+          topicMap[r.topicId].totalPost += r.postConfidence;
+          topicMap[r.topicId].totalDiff += r.difficultyRating;
+          if (r.quizScore !== undefined) {
+            topicMap[r.topicId].totalQuiz += r.quizScore;
+            topicMap[r.topicId].quizCount++;
+          }
+          if (r.timeSpentSeconds !== undefined) {
+            topicMap[r.topicId].totalTime += r.timeSpentSeconds;
+            topicMap[r.topicId].timeCount++;
+          }
+        });
+
+        const perTopic = Object.entries(topicMap).map(([id, v]) => ({
+          topicId: id,
+          topicTitle: v.title,
+          submissions: v.count,
+          avgPreConfidence: Number((v.totalPre / v.count).toFixed(2)),
+          avgPostConfidence: Number((v.totalPost / v.count).toFixed(2)),
+          avgDifficulty: Number((v.totalDiff / v.count).toFixed(2)),
+          avgGain: Number(((v.totalPost - v.totalPre) / v.count).toFixed(2)),
+          avgQuizScore: v.quizCount > 0 ? Number((v.totalQuiz / v.quizCount).toFixed(1)) : null,
+          avgTimeSpent: v.timeCount > 0 ? Math.round(v.totalTime / v.timeCount) : null,
+        }));
+
+        const modeCounts: Record<string, number> = {};
+        data.forEach((r) => {
+          modeCounts[r.preferredLearningMode] = (modeCounts[r.preferredLearningMode] || 0) + 1;
+        });
+
+        const timelineMap: Record<string, number> = {};
+        data.forEach((r) => {
+          const date = r.timestamp.slice(0, 10);
+          timelineMap[date] = (timelineMap[date] || 0) + 1;
+        });
+        const timeline = Object.entries(timelineMap)
+          .sort(([a], [b]) => a.localeCompare(b))
+          .map(([date, count]) => ({ date, submissions: count }));
+
+        const totalSubmissions = data.length;
+        const avgGain = Number((data.reduce((s, r) => s + (r.postConfidence - r.preConfidence), 0) / data.length).toFixed(2));
+        const avgPreConfidence = Number((data.reduce((s, r) => s + r.preConfidence, 0) / data.length).toFixed(2));
+        const avgPostConfidence = Number((data.reduce((s, r) => s + r.postConfidence, 0) / data.length).toFixed(2));
+        const avgDifficulty = Number((data.reduce((s, r) => s + r.difficultyRating, 0) / data.length).toFixed(2));
+        
+        const recordsWithQuiz = data.filter(r => r.quizScore !== undefined);
+        const avgQuizScore = recordsWithQuiz.length > 0 
+          ? Number((recordsWithQuiz.reduce((s, r) => s + r.quizScore!, 0) / recordsWithQuiz.length).toFixed(1))
+          : null;
+          
+        const recordsWithTime = data.filter(r => r.timeSpentSeconds !== undefined);
+        const avgTimeSpent = recordsWithTime.length > 0
+          ? Math.round(recordsWithTime.reduce((s, r) => s + r.timeSpentSeconds!, 0) / recordsWithTime.length)
+          : null;
+
+        setStats({
+          totalSubmissions,
+          avgGain,
+          avgPreConfidence,
+          avgPostConfidence,
+          avgDifficulty,
+          avgQuizScore,
+          avgTimeSpent,
+          perTopic,
+          modeCounts,
+          timeline,
+        });
+      }
       setLastRefreshed(new Date());
-    } catch {
-      setError("Failed to load data from server.");
+    } catch (err) {
+      console.error(err);
+      setError("Failed to load data from Firebase Firestore.");
     } finally {
       setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    if (token) fetchAll(token);
+    if (token) fetchAll();
   }, [token, fetchAll]);
 
   const handleLogin = (tok: string) => {
@@ -263,17 +376,12 @@ export default function AdminDashboard() {
     if (!window.confirm("Delete this telemetry record? This cannot be undone.")) return;
     setDeletingId(id);
     try {
-      const res = await fetch(`/api/admin/telemetry/${id}`, {
-        method: "DELETE",
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      const json = await res.json();
-      if (json.success) {
-        setRecords((prev) => prev.filter((r) => r.id !== id));
-        // Re-fetch stats to stay in sync
-        if (token) fetchAll(token);
-      }
-    } catch {
+      await deleteDoc(doc(db, "telemetry", id));
+      setRecords((prev) => prev.filter((r) => r.id !== id));
+      // Re-fetch stats to stay in sync
+      if (token) fetchAll();
+    } catch (err) {
+      console.error(err);
       alert("Failed to delete record.");
     } finally {
       setDeletingId(null);
@@ -343,7 +451,7 @@ export default function AdminDashboard() {
 
           {/* Section tabs */}
           <nav className="flex items-center gap-1">
-            {(["overview", "topics", "log"] as const).map((s) => (
+            {(["overview", "topics", "log", "attempts"] as const).map((s) => (
               <button
                 key={s}
                 onClick={() => setActiveSection(s)}
@@ -353,7 +461,7 @@ export default function AdminDashboard() {
                     : "text-slate-400 hover:text-white hover:bg-slate-800"
                 }`}
               >
-                {s === "overview" ? "Overview" : s === "topics" ? "Per-Topic" : "Event Log"}
+                {s === "overview" ? "Overview" : s === "topics" ? "Per-Topic" : s === "log" ? "Event Log" : "Quiz Attempts"}
               </button>
             ))}
           </nav>
@@ -747,6 +855,75 @@ export default function AdminDashboard() {
                     {filteredRecords.length === 0 && (
                       <tr>
                         <td colSpan={11} className="px-5 py-12 text-center text-slate-400 text-sm">No records found.</td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ── QUIZ ATTEMPTS SECTION ───────────────────────────────────────────── */}
+        {activeSection === "attempts" && (
+          <div className="space-y-4 animate-fade-in">
+            <div className="flex items-center justify-between flex-wrap gap-3">
+              <div>
+                <h2 className="text-xs uppercase tracking-widest font-bold text-slate-500">Quiz Attempts Log</h2>
+                <p className="text-[11px] text-slate-400 font-medium mt-0.5">{quizAttempts.length} attempts recorded</p>
+              </div>
+            </div>
+
+            <div className="bg-white border border-slate-200 rounded-2xl shadow-xs overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs">
+                  <thead className="bg-slate-50 border-b border-slate-100 sticky top-0">
+                    <tr>
+                      {["Timestamp", "Student", "Topic", "Score", "Improvement", "Sim Time", "Slide Time", "Card Time", "Clicks", "Content Consumed Before Attempt"].map((h) => (
+                        <th key={h} className="px-4 py-3.5 text-left font-bold text-slate-500 uppercase tracking-wider text-[10px] whitespace-nowrap">{h}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {[...quizAttempts].reverse().map((a) => {
+                      return (
+                        <tr key={a.id} className="hover:bg-slate-50/60 transition-colors group">
+                          <td className="px-4 py-3 text-slate-500 whitespace-nowrap font-mono text-[10px]">
+                            {new Date(a.timestamp).toLocaleString()}
+                          </td>
+                          <td className="px-4 py-3 font-medium text-indigo-600 whitespace-nowrap">{a.studentName || "Anonymous"}</td>
+                          <td className="px-4 py-3 font-semibold text-slate-800 whitespace-nowrap">{a.topicTitle}</td>
+                          <td className="px-4 py-3 font-bold text-slate-700 whitespace-nowrap">{a.attemptScore}%</td>
+                          <td className="px-4 py-3">
+                            {a.improvement === null || a.improvement === undefined ? (
+                              <span className="text-slate-400 italic text-[10px]">First Pass</span>
+                            ) : (
+                              <span className={`font-bold px-1.5 py-0.5 rounded text-[10px] ${a.improvement > 0 ? "bg-emerald-50 text-emerald-700" : a.improvement < 0 ? "bg-red-50 text-red-700" : "bg-slate-100 text-slate-500"}`}>
+                                {a.improvement > 0 ? "+" : ""}{a.improvement}%
+                              </span>
+                            )}
+                          </td>
+                          <td className="px-4 py-3 text-slate-500 whitespace-nowrap text-[11px] font-mono">{a.timeInSimulator || 0}s</td>
+                          <td className="px-4 py-3 text-slate-500 whitespace-nowrap text-[11px] font-mono">{a.timeInSlides || 0}s</td>
+                          <td className="px-4 py-3 text-slate-500 whitespace-nowrap text-[11px] font-mono">{a.timeInCards || 0}s</td>
+                          <td className="px-4 py-3 text-slate-800 whitespace-nowrap text-[11px] font-bold">{a.interactionCount || 0}</td>
+                          <td className="px-4 py-3">
+                            <div className="flex flex-wrap gap-1">
+                              {a.contentUsed && a.contentUsed.length > 0 ? (
+                                a.contentUsed.map(c => (
+                                  <span key={c} className="px-2 py-0.5 rounded text-[10px] font-bold bg-indigo-50 text-indigo-600 uppercase tracking-widest">{c}</span>
+                                ))
+                              ) : (
+                                <span className="text-slate-400 italic text-[10px]">No content used</span>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                    {quizAttempts.length === 0 && (
+                      <tr>
+                        <td colSpan={10} className="px-5 py-12 text-center text-slate-400 text-sm">No quiz attempts found.</td>
                       </tr>
                     )}
                   </tbody>

@@ -14,6 +14,8 @@ import AdminDashboard from "./components/AdminDashboard";
 import { StudentLogin } from "./components/StudentLogin";
 import { TOPICS } from "./data";
 import { TopicId, TelemetryRecord, TopicInfo, Flashcard, Slide, QuizQuestion } from "./types";
+import { db } from "./firebase";
+import { collection, getDocs, addDoc, query, where } from "firebase/firestore";
 import {
   BookOpen,
   Award,
@@ -37,6 +39,9 @@ export default function App() {
   const [studentName, setStudentName] = useState<string>(() => {
     return localStorage.getItem("studentName") || "";
   });
+  const [studentUid, setStudentUid] = useState<string>(() => {
+    return localStorage.getItem("studentUid") || "";
+  });
 
   const [activeTab, setActiveTab] = useState<"dashboard" | "learn" | "tutor">("dashboard");
   const [telemetry, setTelemetry] = useState<TelemetryRecord[]>([]);
@@ -50,6 +55,9 @@ export default function App() {
   // New tracking state
   const [timeSpentMap, setTimeSpentMap] = useState<Record<string, number>>({});
   const [bestQuizScores, setBestQuizScores] = useState<Record<string, number>>({});
+  const [contentUsedMap, setContentUsedMap] = useState<Record<string, Set<string>>>({});
+  const [granularTimeMap, setGranularTimeMap] = useState<Record<string, Record<string, number>>>({});
+  const [interactionCountMap, setInteractionCountMap] = useState<Record<string, Record<string, number>>>({});
 
   // Quiz-specific client-state
   const [activeQuestionIdx, setActiveQuestionIdx] = useState<number>(0);
@@ -62,32 +70,48 @@ export default function App() {
   // Slide deck step active state
   const [activeSlideIdx, setActiveSlideIdx] = useState<number>(0);
 
+  // Track which content tabs the student visits
+  useEffect(() => {
+    if (activeTab === "learn" && activeLearnModuleTab !== "quiz") {
+      setContentUsedMap(prev => {
+        const currentSet = prev[selectedTopicId] || new Set<string>();
+        if (!currentSet.has(activeLearnModuleTab)) {
+          const nextSet = new Set(currentSet);
+          nextSet.add(activeLearnModuleTab);
+          return { ...prev, [selectedTopicId]: nextSet };
+        }
+        return prev;
+      });
+    }
+  }, [activeTab, activeLearnModuleTab, selectedTopicId]);
+
   // Load telemetry logs from backend
   const fetchTelemetryLogs = async () => {
-    if (!studentName) return; // Don't fetch if not logged in
+    if (!studentUid) return; // Don't fetch if not logged in
     try {
-      const response = await fetch("/api/telemetry");
-      const json = await response.json();
-      if (json.success) {
-        // Only load the progress for the current student
-        const myData = json.data.filter((r: TelemetryRecord) => r.studentName === studentName);
-        setTelemetry(myData);
-        
-        // Parse logs to unlock previously evaluated topics
-        const existingPreConf: Record<string, number> = {};
-        myData.forEach((r: TelemetryRecord) => {
-          existingPreConf[r.topicId] = r.preConfidence;
-        });
-        setPreConfidenceMap((prev) => ({ ...prev, ...existingPreConf }));
-      }
+      const q = query(collection(db, "telemetry"), where("studentUid", "==", studentUid));
+      const querySnapshot = await getDocs(q);
+      const myData: TelemetryRecord[] = [];
+      querySnapshot.forEach((doc) => {
+        myData.push({ id: doc.id, ...doc.data() } as TelemetryRecord);
+      });
+      
+      setTelemetry(myData);
+      
+      // Parse logs to unlock previously evaluated topics
+      const existingPreConf: Record<string, number> = {};
+      myData.forEach((r: TelemetryRecord) => {
+        existingPreConf[r.topicId] = r.preConfidence;
+      });
+      setPreConfidenceMap((prev) => ({ ...prev, ...existingPreConf }));
     } catch (err) {
-      console.error("Failed to sync student telemetry from database:", err);
+      console.error("Failed to sync student telemetry from Firestore:", err);
     }
   };
 
   useEffect(() => {
     fetchTelemetryLogs();
-  }, [studentName]);
+  }, [studentUid]);
 
   // Compute currently unlocked & fully completed topics sets
   const unlockedTopics = new Set<string>(Object.keys(preConfidenceMap));
@@ -102,10 +126,20 @@ export default function App() {
         ...prev,
         [selectedTopicId]: (prev[selectedTopicId] || 0) + 1,
       }));
+      setGranularTimeMap((prev) => {
+        const topicTimes = prev[selectedTopicId] || {};
+        return {
+          ...prev,
+          [selectedTopicId]: {
+            ...topicTimes,
+            [activeLearnModuleTab]: (topicTimes[activeLearnModuleTab] || 0) + 1,
+          }
+        };
+      });
     }, 1000);
 
     return () => clearInterval(interval);
-  }, [activeTab, selectedTopicId, unlockedTopics]);
+  }, [activeTab, selectedTopicId, unlockedTopics, activeLearnModuleTab]);
 
   const activeTopic = TOPICS[selectedTopicId];
 
@@ -125,33 +159,37 @@ export default function App() {
     confusionText: string
   ) => {
     try {
-      const response = await fetch("/api/telemetry", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          topicId: selectedTopicId,
-          topicTitle: activeTopic.title,
-          preConfidence: preConfidenceMap[selectedTopicId] || 3,
-          postConfidence,
-          difficultyRating: difficulty,
-          feedbackText: confusionText,
-          preferredLearningMode: preferredFormat,
-          quizScore: bestQuizScores[selectedTopicId],
-          timeSpentSeconds: timeSpentMap[selectedTopicId],
-          studentName: studentName,
-        }),
-      });
+      const newRecord = {
+        timestamp: new Date().toISOString(),
+        topicId: selectedTopicId,
+        topicTitle: activeTopic.title,
+        preConfidence: preConfidenceMap[selectedTopicId] || 3,
+        postConfidence,
+        difficultyRating: difficulty,
+        feedbackText: confusionText,
+        preferredLearningMode: preferredFormat,
+        quizScore: bestQuizScores[selectedTopicId],
+        timeSpentSeconds: timeSpentMap[selectedTopicId],
+        interactionCount: Object.values(interactionCountMap[selectedTopicId] || {}).reduce((a, b) => a + b, 0),
+        interactionsInSim: interactionCountMap[selectedTopicId]?.sim || 0,
+        interactionsInSlides: interactionCountMap[selectedTopicId]?.slides || 0,
+        interactionsInCards: interactionCountMap[selectedTopicId]?.cards || 0,
+        timeInSimulator: granularTimeMap[selectedTopicId]?.sim || 0,
+        timeInSlides: granularTimeMap[selectedTopicId]?.slides || 0,
+        timeInCards: granularTimeMap[selectedTopicId]?.cards || 0,
+        studentName: studentName,
+        studentUid: studentUid,
+      };
 
-      const json = await response.json();
-      if (json.success) {
-        // Refresh telemetry stats state
-        await fetchTelemetryLogs();
-        setIsPostWizardOpen(false);
-        // Direct back to dashboard to observe learning gains!
-        setActiveTab("dashboard");
-      }
+      await addDoc(collection(db, "telemetry"), newRecord);
+      
+      // Refresh telemetry stats state
+      await fetchTelemetryLogs();
+      setIsPostWizardOpen(false);
+      // Direct back to dashboard to observe learning gains!
+      setActiveTab("dashboard");
     } catch (err) {
-      console.error("Error submitting exit evaluation:", err);
+      console.error("Error submitting exit evaluation to Firestore:", err);
     }
   };
 
@@ -162,7 +200,9 @@ export default function App() {
       )
     ) {
       localStorage.removeItem("studentName");
+      localStorage.removeItem("studentUid");
       setStudentName("");
+      setStudentUid("");
       setTelemetry([]);
       setPreConfidenceMap({});
       setActiveTab("dashboard");
@@ -190,12 +230,14 @@ export default function App() {
     setActiveSlideIdx(0);
   }, [selectedTopicId, activeLearnModuleTab]);
 
-  if (!studentName) {
+  if (!studentName || !studentUid) {
     return (
       <StudentLogin
-        onLogin={(name) => {
+        onLogin={(name, uid) => {
           setStudentName(name);
+          setStudentUid(uid || "anonymous_uid");
           localStorage.setItem("studentName", name);
+          localStorage.setItem("studentUid", uid || "anonymous_uid");
         }}
       />
     );
@@ -211,6 +253,7 @@ export default function App() {
         completedTopics={completedTopics}
         allTopicsCount={Object.keys(TOPICS).length}
         onResetData={handleResetAllData}
+        studentName={studentName}
       />
 
       {/* Main viewport area */}
@@ -221,7 +264,23 @@ export default function App() {
         )}
 
         {activeTab === "learn" && (
-          <div className="flex-1 flex overflow-hidden">
+          <div 
+            className="flex-1 flex overflow-hidden"
+            onClickCapture={() => {
+              if (unlockedTopics.has(selectedTopicId)) {
+                setInteractionCountMap(prev => {
+                  const topicClicks = prev[selectedTopicId] || {};
+                  return {
+                    ...prev,
+                    [selectedTopicId]: {
+                      ...topicClicks,
+                      [activeLearnModuleTab]: (topicClicks[activeLearnModuleTab] || 0) + 1
+                    }
+                  };
+                });
+              }
+            }}
+          >
             
             {/* Left Classrooms selector list */}
             <div className="w-80 border-r border-slate-200 bg-slate-50/50 flex flex-col h-full overflow-y-auto shrink-0 select-none">
@@ -532,13 +591,39 @@ export default function App() {
                                         setSelectedAnswerIdx(null);
                                         setIsQuizSubmitted(false);
                                       } else {
-                                        const finalScore = score;
+                                        const finalScore = score + (selectedAnswerIdx === q.answerIndex && !isQuizSubmitted ? 1 : 0);
                                         const total = activeTopic.quiz.length;
                                         const percentage = Math.round((finalScore / total) * 100);
                                         setBestQuizScores((p) => ({
                                           ...p,
                                           [selectedTopicId]: Math.max(p[selectedTopicId] || 0, percentage)
                                         }));
+
+                                        // Fire background telemetry for this specific attempt
+                                        if (studentUid) {
+                                          const contentUsed = Array.from(contentUsedMap[selectedTopicId] || []);
+                                          const attemptRecord = {
+                                            id: Math.random().toString(36).substring(7),
+                                            timestamp: new Date().toISOString(),
+                                            studentName,
+                                            studentUid,
+                                            topicId: selectedTopicId,
+                                            topicTitle: activeTopic.title,
+                                            attemptScore: percentage,
+                                            contentUsed,
+                                            interactionCount: Object.values(interactionCountMap[selectedTopicId] || {}).reduce((a, b) => a + b, 0),
+                                            interactionsInSim: interactionCountMap[selectedTopicId]?.sim || 0,
+                                            interactionsInSlides: interactionCountMap[selectedTopicId]?.slides || 0,
+                                            interactionsInCards: interactionCountMap[selectedTopicId]?.cards || 0,
+                                            timeInSimulator: granularTimeMap[selectedTopicId]?.sim || 0,
+                                            timeInSlides: granularTimeMap[selectedTopicId]?.slides || 0,
+                                            timeInCards: granularTimeMap[selectedTopicId]?.cards || 0,
+                                          };
+                                          addDoc(collection(db, "quiz_attempts"), attemptRecord).catch(e => console.error("Failed to log quiz attempt", e));
+                                        }
+
+                                        // Reset state for next attempt
+                                        setContentUsedMap((prev) => ({ ...prev, [selectedTopicId]: new Set() }));
                                         setSelectedAnswerIdx(null);
                                         setIsQuizSubmitted(false);
                                         setActiveQuestionIdx(0);
@@ -546,7 +631,7 @@ export default function App() {
                                         setIsPostWizardOpen(true);
                                       }
                                     }}
-                                    className="py-2 px-5 bg-slate-905 hover:bg-slate-950 text-white rounded-lg text-xs font-bold cursor-pointer"
+                                    className="py-2 px-5 bg-slate-900 hover:bg-slate-950 text-white rounded-lg text-xs font-bold cursor-pointer"
                                   >
                                     {activeQuestionIdx < activeTopic.quiz.length - 1
                                       ? "Next Question"

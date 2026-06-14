@@ -56,6 +56,7 @@ export interface TelemetryRecord {
   id: string;
   timestamp: string;
   studentName?: string;
+  studentUid?: string;
   topicId: TopicId;
   topicTitle: string;
   preConfidence: number;
@@ -65,6 +66,31 @@ export interface TelemetryRecord {
   preferredLearningMode: string; // "Visual" | "Simulation" | "Article" | "Quiz" | "Podcast" | "PPT"
   quizScore?: number; // Highest quiz score as percentage 0-100
   timeSpentSeconds?: number; // Active time spent on module
+  interactionCount?: number; // Clicks/drags in learning module
+  timeInSimulator?: number; // Seconds spent in 'sim' tab
+  timeInSlides?: number; // Seconds spent in 'slides' tab
+  timeInCards?: number; // Seconds spent in 'cards' tab
+  interactionsInSim?: number; // Clicks in 'sim' tab
+  interactionsInSlides?: number; // Clicks in 'slides' tab
+  interactionsInCards?: number; // Clicks in 'cards' tab
+}
+
+export interface QuizAttemptRecord {
+  id: string;
+  timestamp: string;
+  studentName?: string;
+  studentUid?: string;
+  topicId: TopicId;
+  topicTitle: string;
+  attemptScore: number;
+  contentUsed: string[];
+  interactionCount?: number; // Total Clicks/drags before this attempt
+  timeInSimulator?: number;
+  timeInSlides?: number;
+  timeInCards?: number;
+  interactionsInSim?: number;
+  interactionsInSlides?: number;
+  interactionsInCards?: number;
 }
 
 export interface ChatMessage {

@@ -380,6 +380,199 @@ ${topicPromptContext}`;
   }
 });
 
+// --- BACKEND SIMULATORS ---
+
+app.post("/api/simulate/paging", (req, res) => {
+  const { selectedPage } = req.body;
+  const pageMap: Record<number, number> = { 0: 2, 1: 5, 2: 1, 3: 7, 4: 0, 5: 3, 6: 6, 7: 4 };
+  const targetFrame = pageMap[selectedPage] ?? null;
+  res.json({ success: true, data: { pageMap, targetFrame } });
+});
+
+app.post("/api/simulate/page-tables", (req, res) => {
+  const { activeLevel, selectedVirtualPage } = req.body;
+  const getOuterIndex = (page: number) => Math.floor(page / 10);
+  const getInnerIndex = (page: number) => page % 10;
+  const outerIndex = getOuterIndex(selectedVirtualPage);
+  const innerIndex = getInnerIndex(selectedVirtualPage);
+  const frameValue = 100 + selectedVirtualPage * 3;
+
+  res.json({ success: true, data: { outerIndex, innerIndex, frameValue } });
+});
+
+app.post("/api/simulate/segmentation", (req, res) => {
+  const { segIndex, offsetValue } = req.body;
+  const segments: Record<number, { name: string; base: number; limit: number }> = {
+    0: { name: "Code", base: 1400, limit: 1000 },
+    1: { name: "Heap", base: 6300, limit: 500 },
+    2: { name: "Stack", base: 4300, limit: 400 },
+  };
+  const selectedSeg = segments[segIndex];
+  if (!selectedSeg) return res.status(400).json({ success: false, error: "Invalid segment" });
+  
+  const isValid = offsetValue < selectedSeg.limit;
+  const physicalAddr = isValid ? selectedSeg.base + offsetValue : 0;
+
+  res.json({ success: true, data: { selectedSeg, isValid, physicalAddr } });
+});
+
+app.post("/api/simulate/fragmentation", (req, res) => {
+  const { processRequest } = req.body;
+  const staticLimit = 200;
+  const internalFrag = staticLimit - processRequest;
+  const internal = internalFrag > 0 ? internalFrag : 0;
+  
+  res.json({ success: true, data: { blockPool: "Static partitions (200 B ea.)", internal, external: 0 } });
+});
+
+app.post("/api/simulate/fit", (req, res) => {
+  const { type, partitions, requestSize } = req.body;
+  if (!type || !partitions || !requestSize) {
+    res.status(400).json({ success: false, error: "Missing parameters" });
+    return;
+  }
+
+  let chosenIdx: number | null = null;
+  if (type === "first") {
+    for (let i = 0; i < partitions.length; i++) {
+      if (partitions[i] >= requestSize) {
+        chosenIdx = i;
+        break;
+      }
+    }
+  } else if (type === "best") {
+    let minHole = Infinity;
+    for (let i = 0; i < partitions.length; i++) {
+      if (partitions[i] >= requestSize && partitions[i] < minHole) {
+        minHole = partitions[i];
+        chosenIdx = i;
+      }
+    }
+  } else if (type === "worst") {
+    let maxHole = -1;
+    for (let i = 0; i < partitions.length; i++) {
+      if (partitions[i] >= requestSize && partitions[i] > maxHole) {
+        maxHole = partitions[i];
+        chosenIdx = i;
+      }
+    }
+  }
+  
+  res.json({ success: true, data: { chosenIdx } });
+});
+
+app.post("/api/simulate/demand-paging", (req, res) => {
+  const { sequence } = req.body;
+  if (!sequence || !Array.isArray(sequence)) {
+    res.status(400).json({ success: false, error: "Missing sequence" });
+    return;
+  }
+
+  let loadedPages = new Set<number>();
+  let history = [];
+  
+  for (let i = 0; i < sequence.length; i++) {
+    const nextPage = sequence[i];
+    const isFault = !loadedPages.has(nextPage);
+    let logMsg = "";
+    
+    if (isFault) {
+      loadedPages.add(nextPage);
+      logMsg = `Step ${i + 1}: CPU referenced Page ${nextPage} → PAGE FAULT. Lazy loader fetching from swap disk. Mapped to RAM.`;
+    } else {
+      logMsg = `Step ${i + 1}: CPU referenced Page ${nextPage} → CACHE HIT. Immediate read.`;
+    }
+    
+    history.push({ step: i + 1, page: nextPage, isFault, logMsg, currentLoaded: Array.from(loadedPages) });
+  }
+
+  res.json({ success: true, data: { history } });
+});
+
+app.post("/api/simulate/address-translation", (req, res) => {
+  const { logicalAddress, pageSize, physicalMemory } = req.body;
+  if (logicalAddress === undefined || !pageSize || !physicalMemory) {
+    res.status(400).json({ success: false, error: "Missing parameters" });
+    return;
+  }
+  
+  const pageNum = Math.floor(logicalAddress / pageSize);
+  const offset = logicalAddress % pageSize;
+  const numFrames = Math.floor(physicalMemory / pageSize);
+  const mappedFrame = (pageNum * 7 + 3) % Math.max(1, numFrames);
+  const physicalAddress = mappedFrame * pageSize + offset;
+
+  res.json({ success: true, data: { pageNum, offset, numFrames, mappedFrame, physicalAddress } });
+});
+
+app.post("/api/simulate/replacement", (req, res) => {
+  const { type, referenceString, framesCount } = req.body;
+  if (!type || !referenceString || !framesCount) {
+    res.status(400).json({ success: false, error: "Missing parameters" });
+    return;
+  }
+
+  let frames: (number | null)[] = Array(framesCount).fill(null);
+  let history = [];
+  let cumulativeFaults = 0;
+
+  for (let currentIndex = 0; currentIndex < referenceString.length; currentIndex++) {
+    const page = referenceString[currentIndex];
+    let isFault = false;
+    let nextFrames = [...frames];
+
+    const hitIndex = nextFrames.indexOf(page);
+    if (hitIndex === -1) {
+      isFault = true;
+      cumulativeFaults++;
+      const emptySlot = nextFrames.indexOf(null);
+      if (emptySlot !== -1) {
+        nextFrames[emptySlot] = page;
+      } else {
+        let evictIndex = 0;
+        if (type === "fifo") {
+          // Simplistic FIFO for demonstration
+          evictIndex = (cumulativeFaults - 1) % framesCount;
+        } else if (type === "lru") {
+          let furthestHistory = -1;
+          for (let f = 0; f < framesCount; f++) {
+            const frameVal = nextFrames[f];
+            let lastAccessIdx = -1;
+            for (let r = currentIndex - 1; r >= 0; r--) {
+              if (referenceString[r] === frameVal) { lastAccessIdx = r; break; }
+            }
+            if (lastAccessIdx === -1) { evictIndex = f; break; }
+            else if (lastAccessIdx < furthestHistory || furthestHistory === -1) {
+              furthestHistory = lastAccessIdx;
+              evictIndex = f;
+            }
+          }
+        } else if (type === "opt") {
+          let furthestFuture = -1;
+          for (let f = 0; f < framesCount; f++) {
+            const frameVal = nextFrames[f];
+            let nextAccessIdx = Infinity;
+            for (let r = currentIndex + 1; r < referenceString.length; r++) {
+              if (referenceString[r] === frameVal) { nextAccessIdx = r; break; }
+            }
+            if (nextAccessIdx === Infinity) { evictIndex = f; break; }
+            else if (nextAccessIdx > furthestFuture) {
+              furthestFuture = nextAccessIdx;
+              evictIndex = f;
+            }
+          }
+        }
+        nextFrames[evictIndex] = page;
+      }
+    }
+    
+    frames = nextFrames;
+    history.push({ step: currentIndex + 1, val: page, frames: [...nextFrames], fault: isFault });
+  }
+
+  res.json({ success: true, data: { history, cumulativeFaults, finalFrames: frames } });
+});
+
 // --- VITE AND STATIC ASSETS INTEGRATION ---
 
 async function startServer() {

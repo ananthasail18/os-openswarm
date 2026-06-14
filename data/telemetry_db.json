@@ -1,0 +1,41 @@
+[
+  {
+    "id": "historical_1",
+    "timestamp": "2026-06-11T11:51:41.815Z",
+    "topicId": "paging",
+    "topicTitle": "Paging",
+    "preConfidence": 2,
+    "postConfidence": 4,
+    "difficultyRating": 3,
+    "feedbackText": "Visualizing virtual address mapping through the page map table was very helpful. I understand the math now.",
+    "preferredLearningMode": "Simulation",
+    "quizScore": 75,
+    "timeSpentSeconds": 420
+  },
+  {
+    "id": "historical_2",
+    "timestamp": "2026-06-12T11:51:41.815Z",
+    "topicId": "fifo",
+    "topicTitle": "FIFO Page Replacement",
+    "preConfidence": 3,
+    "postConfidence": 5,
+    "difficultyRating": 2,
+    "feedbackText": "FIFOs replacement is easy to understand, but Belady's anomaly is quite a surprising phenomenon!",
+    "preferredLearningMode": "Simulation",
+    "quizScore": 100,
+    "timeSpentSeconds": 310
+  },
+  {
+    "id": "historical_3",
+    "timestamp": "2026-06-13T11:51:41.815Z",
+    "topicId": "thrashing",
+    "topicTitle": "Thrashing",
+    "preConfidence": 1,
+    "postConfidence": 4,
+    "difficultyRating": 4,
+    "feedbackText": "The sliding curve simulation helps explain why overloading the queue collapses performance.",
+    "preferredLearningMode": "Visual",
+    "quizScore": 50,
+    "timeSpentSeconds": 650
+  }
+]

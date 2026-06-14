@@ -326,14 +326,38 @@ function PageTablesSimulator() {
 function AddressTranslationSimulator() {
   const [logicalAddress, setLogicalAddress] = useState<number>(14500);
   const [pageSize, setPageSize] = useState<number>(4096); // in bytes
+  const [physicalMemory, setPhysicalMemory] = useState<number>(65536); // 64 KB default
+  
+  const [result, setResult] = useState<any>(null);
+  const [loading, setLoading] = useState<boolean>(false);
 
-  const pageNum = Math.floor(logicalAddress / pageSize);
-  const offset = logicalAddress % pageSize;
-  const mappedFrame = 4;
-  const physicalAddress = mappedFrame * pageSize + offset;
+  useEffect(() => {
+    const fetchSimulation = async () => {
+      setLoading(true);
+      try {
+        const res = await fetch("/api/simulate/address-translation", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ logicalAddress, pageSize, physicalMemory })
+        });
+        const json = await res.json();
+        if (json.success) setResult(json.data);
+      } catch (err) {
+        console.error("Failed to run backend simulation:", err);
+      } finally {
+        setLoading(false);
+      }
+    };
+    
+    // Add a slight debounce visually for typing fast
+    const timeoutId = setTimeout(() => fetchSimulation(), 300);
+    return () => clearTimeout(timeoutId);
+  }, [logicalAddress, pageSize, physicalMemory]);
+
+  const { pageNum = 0, offset = 0, mappedFrame = 0, physicalAddress = 0 } = result || {};
 
   return (
-    <div className="space-y-4 flex-1 flex flex-col justify-between">
+    <div className={`space-y-4 flex-1 flex flex-col justify-between transition-opacity ${loading ? 'opacity-50' : 'opacity-100'}`}>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {/* Left Inputs block */}
         <div className="space-y-4">
@@ -362,10 +386,22 @@ function AddressTranslationSimulator() {
                     pageSize === size ? "bg-slate-900 text-white border-slate-900" : "bg-slate-50 border-slate-200"
                   }`}
                 >
-                  {size / 1024} KB ({size} B)
+                  {size / 1024} KB
                 </button>
               ))}
             </div>
+          </div>
+          
+          <div className="space-y-2">
+            <label className="text-xs font-bold text-slate-500 uppercase tracking-widest block">
+              Physical Memory Size (Bytes)
+            </label>
+            <input
+              type="number"
+              value={physicalMemory}
+              onChange={(e) => setPhysicalMemory(Math.max(pageSize, Number(e.target.value)))}
+              className="w-full border border-slate-200 rounded-xl py-3 px-4 text-sm font-semibold text-slate-900 focus:outline-hidden focus:ring-1 focus:ring-slate-900"
+            />
           </div>
         </div>
 
@@ -985,16 +1021,37 @@ interface ReplacementSimulatorProps {
   type: "fifo" | "lru" | "opt";
 }
 function ReplacementSimulator({ type }: ReplacementSimulatorProps) {
-  const referenceString = [7, 0, 1, 2, 0, 3, 0, 4, 2, 3];
+  const [referenceStringStr, setReferenceStringStr] = useState<string>("7, 0, 1, 2, 0, 3, 0, 4, 2, 3");
+  const referenceString = referenceStringStr.split(',').map(s => parseInt(s.trim())).filter(n => !isNaN(n));
+  
   const [framesCount, setFramesCount] = useState<number>(3);
   const [currentIndex, setCurrentIndex] = useState<number>(0);
   const [frames, setFrames] = useState<(number | null)[]>([]);
   const [history, setHistory] = useState<{ step: number; val: number; frames: (number | null)[]; fault: boolean }[]>([]);
   const [cumulativeFaults, setCumulativeFaults] = useState<number>(0);
 
+  const [backendHistory, setBackendHistory] = useState<any[]>([]);
+
   useEffect(() => {
     handlesReset();
-  }, [framesCount, type]);
+    fetchBackendSimulation();
+  }, [framesCount, type, referenceStringStr]);
+
+  const fetchBackendSimulation = async () => {
+    try {
+      const res = await fetch("/api/simulate/replacement", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ type, referenceString, framesCount })
+      });
+      const json = await res.json();
+      if (json.success) {
+        setBackendHistory(json.data.history);
+      }
+    } catch (err) {
+      console.error("Failed to run backend simulation:", err);
+    }
+  };
 
   const handlesReset = () => {
     setCurrentIndex(0);
@@ -1004,87 +1061,14 @@ function ReplacementSimulator({ type }: ReplacementSimulatorProps) {
   };
 
   const executeNextStep = () => {
-    if (currentIndex >= referenceString.length) return;
-    const page = referenceString[currentIndex];
-    let isFault = false;
-    let nextFrames = [...frames];
+    if (currentIndex >= referenceString.length || currentIndex >= backendHistory.length) return;
+    
+    const currentStepLog = backendHistory[currentIndex];
+    
+    setFrames(currentStepLog.frames);
+    if (currentStepLog.fault) setCumulativeFaults((p) => p + 1);
 
-    const hitIndex = nextFrames.indexOf(page);
-    if (hitIndex === -1) {
-      isFault = true;
-      // Find empty slot if any
-      const emptySlot = nextFrames.indexOf(null);
-      if (emptySlot !== -1) {
-        nextFrames[emptySlot] = page;
-      } else {
-        // Eviction logic
-        let evictIndex = 0;
-
-        if (type === "fifo") {
-          // FIFO queues replace oldest step index. We can keep a track of chronological placements.
-          // For simplicity in a small frames count, FIFO index shifts on base cumulativeFaults % framesCount
-          evictIndex = cumulativeFaults % framesCount;
-        } else if (type === "lru") {
-          // LRU finds the item in our current frames which was referenced furthest in history
-          let furthestHistory = -1;
-          for (let f = 0; f < framesCount; f++) {
-            const frameVal = nextFrames[f];
-            if (frameVal === null) continue;
-            // Scan backwards through reference string starting from currentIndex-1 to find last usage
-            let lastAccessIdx = -1;
-            for (let r = currentIndex - 1; r >= 0; r--) {
-              if (referenceString[r] === frameVal) {
-                lastAccessIdx = r;
-                break;
-              }
-            }
-            if (lastAccessIdx === -1) {
-              evictIndex = f;
-              break;
-            } else if (lastAccessIdx < furthestHistory || furthestHistory === -1) {
-              furthestHistory = lastAccessIdx;
-              evictIndex = f;
-            }
-          }
-        } else if (type === "opt") {
-          // Optimal replacements finds the item in current frames which will be referenced furthest in future
-          let furthestFuture = -1;
-          for (let f = 0; f < framesCount; f++) {
-            const frameVal = nextFrames[f];
-            if (frameVal === null) continue;
-            // Scan forwards in reference string to find next usage
-            let nextAccessIdx = Infinity;
-            for (let r = currentIndex + 1; r < referenceString.length; r++) {
-              if (referenceString[r] === frameVal) {
-                nextAccessIdx = r;
-                break;
-              }
-            }
-            if (nextAccessIdx === Infinity) {
-              evictIndex = f;
-              break;
-            } else if (nextAccessIdx > furthestFuture) {
-              furthestFuture = nextAccessIdx;
-              evictIndex = f;
-            }
-          }
-        }
-
-        nextFrames[evictIndex] = page;
-      }
-    }
-
-    setFrames(nextFrames);
-    if (isFault) setCumulativeFaults((p) => p + 1);
-
-    const stepLog = {
-      step: currentIndex + 1,
-      val: page,
-      frames: nextFrames,
-      fault: isFault,
-    };
-
-    setHistory((prev) => [...prev, stepLog]);
+    setHistory((prev) => [...prev, currentStepLog]);
     setCurrentIndex((p) => p + 1);
   };
 
@@ -1100,8 +1084,16 @@ function ReplacementSimulator({ type }: ReplacementSimulatorProps) {
               Reset
             </button>
           </div>
+          
+          <input
+            type="text"
+            value={referenceStringStr}
+            onChange={(e) => setReferenceStringStr(e.target.value)}
+            className="w-full border border-slate-200 rounded-lg py-2 px-3 text-xs font-mono font-bold text-slate-900"
+            placeholder="e.g. 7, 0, 1, 2, 0, 3, 0, 4, 2, 3"
+          />
 
-          <div className="flex gap-1.5 font-mono text-xs font-bold">
+          <div className="flex gap-1.5 font-mono text-xs font-bold overflow-x-auto pb-2">
             {referenceString.map((num, idx) => {
               const isCurrent = currentIndex === idx;
               const completed = idx < currentIndex;
