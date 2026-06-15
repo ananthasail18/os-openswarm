@@ -11,6 +11,7 @@ import PostLearningWizard from "./components/PostLearningWizard";
 import Interactives from "./components/Interactives";
 import AITutor from "./components/AITutor";
 import AdminDashboard from "./components/AdminDashboard";
+import LogoutModal from "./components/LogoutModal";
 import { StudentLogin } from "./components/StudentLogin";
 import { TOPICS } from "./data";
 import { TopicId, TelemetryRecord, TopicInfo, Flashcard, Slide, QuizQuestion } from "./types";
@@ -50,6 +51,7 @@ export default function App() {
   // Client-side tracking of unlocked/completed states
   const [preConfidenceMap, setPreConfidenceMap] = useState<Record<string, number>>({});
   const [isPostWizardOpen, setIsPostWizardOpen] = useState<boolean>(false);
+  const [isLogoutModalOpen, setIsLogoutModalOpen] = useState<boolean>(false);
   const [activeLearnModuleTab, setActiveLearnModuleTab] = useState<"slides" | "sim" | "quiz" | "cards" | "mindmap">("sim");
 
   // New tracking state
@@ -193,20 +195,19 @@ export default function App() {
     }
   };
 
-  const handleResetAllData = async () => {
-    if (
-      window.confirm(
-        "Are you sure you want to log out and clear your local session?"
-      )
-    ) {
-      localStorage.removeItem("studentName");
-      localStorage.removeItem("studentUid");
-      setStudentName("");
-      setStudentUid("");
-      setTelemetry([]);
-      setPreConfidenceMap({});
-      setActiveTab("dashboard");
-    }
+  const handleResetAllData = () => {
+    setIsLogoutModalOpen(true);
+  };
+
+  const confirmLogout = () => {
+    localStorage.removeItem("studentName");
+    localStorage.removeItem("studentUid");
+    setStudentName("");
+    setStudentUid("");
+    setTelemetry([]);
+    setPreConfidenceMap({});
+    setActiveTab("dashboard");
+    setIsLogoutModalOpen(false);
   };
 
   // Switch to correct tab and module if student clicks a feedback row in Portfolio logs
@@ -257,8 +258,14 @@ export default function App() {
       />
 
       {/* Main viewport area */}
-      <main className="flex-1 flex flex-col overflow-hidden bg-white">
+      <main className="flex-1 flex flex-col overflow-hidden bg-white relative">
         
+        <LogoutModal 
+          isOpen={isLogoutModalOpen} 
+          onConfirm={confirmLogout} 
+          onCancel={() => setIsLogoutModalOpen(false)} 
+        />
+
         {activeTab === "dashboard" && (
           <Dashboard telemetry={telemetry} onExploreTopic={handleExploreLogTopic} />
         )}
