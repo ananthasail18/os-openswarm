@@ -260,7 +260,9 @@ export default function AdminDashboard() {
       
       const previousScores: Record<string, number> = {};
       const processedAttempts = attemptsData.map(a => {
-        const key = `${a.studentUid}_${a.topicId}`;
+        // Fallback to studentName if studentUid is missing (for older data)
+        const identifier = a.studentUid || a.studentName || "unknown";
+        const key = `${identifier}_${a.topicId}`;
         let improvement = null;
         if (previousScores[key] !== undefined) {
           improvement = a.attemptScore - previousScores[key];
@@ -356,6 +358,71 @@ export default function AdminDashboard() {
       setLoading(false);
     }
   }, []);
+
+  const exportAttemptsToCSV = () => {
+    if (quizAttempts.length === 0) return;
+    const headers = [
+      "Timestamp", "Student", "Topic", "Score", "Improvement", 
+      "Sim Time", "Slide Time", "Card Time", "Total Time Spent (s)", 
+      "Clicks", "Content Consumed Before Attempt"
+    ];
+    
+    const rows = quizAttempts.map(a => {
+      const totalTime = (a.timeInSimulator || 0) + (a.timeInSlides || 0) + (a.timeInCards || 0);
+      return [
+        new Date(a.timestamp).toISOString(),
+        `"${a.studentName || 'Anonymous'}"`,
+        `"${a.topicTitle}"`,
+        a.attemptScore,
+        a.improvement !== null ? a.improvement : "",
+        a.timeInSimulator || 0,
+        a.timeInSlides || 0,
+        a.timeInCards || 0,
+        totalTime,
+        a.interactionCount || 0,
+        `"${(a.contentUsed || []).join(', ')}"`
+      ].join(",");
+    });
+    
+    const csvContent = [headers.join(","), ...rows].join("\n");
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.setAttribute("href", url);
+    link.setAttribute("download", `quiz_attempts_${new Date().toISOString().split('T')[0]}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
+  const exportLogToCSV = () => {
+    if (filteredRecords.length === 0) return;
+    const headers = [
+      "Timestamp", "Topic", "Pre-Confidence", "Post-Confidence", "Difficulty", 
+      "Gain", "Preferred Mode", "Feedback"
+    ];
+    
+    const rows = filteredRecords.map(r => [
+      new Date(r.timestamp).toISOString(),
+      `"${r.topicTitle}"`,
+      r.preConfidence,
+      r.postConfidence,
+      r.difficultyRating,
+      r.postConfidence - r.preConfidence,
+      `"${r.preferredLearningMode}"`,
+      `"${r.feedbackText || ''}"`
+    ].join(","));
+    
+    const csvContent = [headers.join(","), ...rows].join("\n");
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.setAttribute("href", url);
+    link.setAttribute("download", `exit_telemetry_${new Date().toISOString().split('T')[0]}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
 
   useEffect(() => {
     if (token) fetchAll();
@@ -781,6 +848,13 @@ export default function AdminDashboard() {
                 <p className="text-[11px] text-slate-400 font-medium mt-0.5">{filteredRecords.length} records shown</p>
               </div>
               <div className="flex items-center gap-2">
+                <button
+                  onClick={exportLogToCSV}
+                  className="flex items-center gap-1.5 px-3 py-1.5 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 rounded-lg text-xs font-semibold transition-colors border border-indigo-200 shadow-sm mr-2"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  Export CSV
+                </button>
                 <Filter className="h-3.5 w-3.5 text-slate-400" />
                 <select
                   value={filterMode}
@@ -872,6 +946,13 @@ export default function AdminDashboard() {
                 <h2 className="text-xs uppercase tracking-widest font-bold text-slate-500">Quiz Attempts Log</h2>
                 <p className="text-[11px] text-slate-400 font-medium mt-0.5">{quizAttempts.length} attempts recorded</p>
               </div>
+              <button
+                onClick={exportAttemptsToCSV}
+                className="flex items-center gap-1.5 px-3 py-1.5 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 rounded-lg text-xs font-semibold transition-colors border border-indigo-200 shadow-sm"
+              >
+                <Download className="h-3.5 w-3.5" />
+                Export CSV
+              </button>
             </div>
 
             <div className="bg-white border border-slate-200 rounded-2xl shadow-xs overflow-hidden">
