@@ -364,7 +364,8 @@ export default function AdminDashboard() {
     const headers = [
       "Timestamp", "Student", "Topic", "Score", "Improvement", 
       "Sim Time", "Slide Time", "Card Time", "Total Time Spent (s)", 
-      "Clicks", "Content Consumed Before Attempt"
+      "Clicks", "Clicks (Sim)", "Clicks (Slides)", "Clicks (Cards)",
+      "Content Consumed Before Attempt"
     ];
     
     const rows = quizAttempts.map(a => {
@@ -380,6 +381,9 @@ export default function AdminDashboard() {
         a.timeInCards || 0,
         totalTime,
         a.interactionCount || 0,
+        a.interactionsInSim || 0,
+        a.interactionsInSlides || 0,
+        a.interactionsInCards || 0,
         `"${(a.contentUsed || []).join(', ')}"`
       ].join(",");
     });
