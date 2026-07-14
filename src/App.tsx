@@ -198,7 +198,7 @@ export default function App() {
         console.warn("ML Prediction failed (might be running locally without Vercel API):", e);
       }
 
-      const newRecord = {
+      const newRecord: any = {
         id: Math.random().toString(36).substring(7),
         timestamp: new Date().toISOString(),
         topicId: selectedTopicId,
@@ -208,8 +208,6 @@ export default function App() {
         difficultyRating: difficulty,
         feedbackText: confusionText,
         preferredLearningMode: preferredFormat,
-        quizScore: bestQuizScores[selectedTopicId],
-        timeSpentSeconds: timeSpentMap[selectedTopicId],
         interactionCount: interaction_count,
         interactionsInSim: interactionCountMap[selectedTopicId]?.sim || 0,
         interactionsInSlides: interactionCountMap[selectedTopicId]?.slides || 0,
@@ -217,10 +215,17 @@ export default function App() {
         timeInSimulator: granularTimeMap[selectedTopicId]?.sim || 0,
         timeInSlides: granularTimeMap[selectedTopicId]?.slides || 0,
         timeInCards: granularTimeMap[selectedTopicId]?.cards || 0,
-        studentName: studentName,
-        studentUid: studentUid,
+        studentName: studentName || "Anonymous",
+        studentUid: studentUid || "anonymous",
         learningProfile: predictedProfile,
       };
+
+      if (bestQuizScores[selectedTopicId] !== undefined) {
+        newRecord.quizScore = bestQuizScores[selectedTopicId];
+      }
+      if (timeSpentMap[selectedTopicId] !== undefined) {
+        newRecord.timeSpentSeconds = timeSpentMap[selectedTopicId];
+      }
 
       await addDoc(collection(db, "telemetry"), newRecord);
       
