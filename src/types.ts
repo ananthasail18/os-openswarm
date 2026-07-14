@@ -74,6 +74,7 @@ export interface TelemetryRecord {
   interactionsInSlides?: number; // Clicks in 'slides' tab
   interactionsInCards?: number; // Clicks in 'cards' tab
   learningProfile?: Record<string, string>; // e.g. { ActiveReflective: "Active", ... }
+  attemptNumber?: number; // Client-side calculated
 }
 
 export interface QuizAttemptRecord {
@@ -92,6 +93,7 @@ export interface QuizAttemptRecord {
   interactionsInSim?: number;
   interactionsInSlides?: number;
   interactionsInCards?: number;
+  attemptNumber?: number; // Client-side calculated
 }
 
 export interface ChatMessage {

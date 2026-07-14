@@ -38,8 +38,13 @@ interface QuizAttemptRecord {
   topicId: string;
   topicTitle: string;
   attemptScore: number;
-  contentUsed: string[];
+  contentUsed?: string[];
   improvement?: number | null;
+  attemptNumber?: number;
+  timeInSimulator?: number;
+  timeInSlides?: number;
+  timeInCards?: number;
+  interactionCount?: number;
 }
 
 interface PerTopicStat {
@@ -246,8 +251,15 @@ export default function AdminDashboard() {
       const q = query(collection(db, "telemetry"), orderBy("timestamp", "asc"));
       const snapshot = await getDocs(q);
       const data: TelemetryRecord[] = [];
+      const telemetryAttemptCounts: Record<string, number> = {};
+      
       snapshot.forEach(d => {
-        data.push({ id: d.id, ...d.data() } as TelemetryRecord);
+        const r = { id: d.id, ...d.data() } as TelemetryRecord;
+        const identifier = r.studentUid || r.studentName || "unknown";
+        const key = `${identifier}_${r.topicId}`;
+        telemetryAttemptCounts[key] = (telemetryAttemptCounts[key] || 0) + 1;
+        r.attemptNumber = telemetryAttemptCounts[key];
+        data.push(r);
       });
       setRecords(data);
 
@@ -259,16 +271,22 @@ export default function AdminDashboard() {
       });
       
       const previousScores: Record<string, number> = {};
+      const quizAttemptCounts: Record<string, number> = {};
+      
       const processedAttempts = attemptsData.map(a => {
         // Fallback to studentName if studentUid is missing (for older data)
         const identifier = a.studentUid || a.studentName || "unknown";
         const key = `${identifier}_${a.topicId}`;
+        
+        quizAttemptCounts[key] = (quizAttemptCounts[key] || 0) + 1;
+        const attemptNumber = quizAttemptCounts[key];
+        
         let improvement = null;
         if (previousScores[key] !== undefined) {
           improvement = a.attemptScore - previousScores[key];
         }
         previousScores[key] = a.attemptScore;
-        return { ...a, improvement };
+        return { ...a, improvement, attemptNumber };
       });
       setQuizAttempts(processedAttempts);
 
@@ -876,7 +894,7 @@ export default function AdminDashboard() {
                 <table className="w-full text-xs">
                   <thead className="bg-slate-50 border-b border-slate-100 sticky top-0">
                     <tr>
-                      {["Timestamp", "Student", "Topic", "Pre", "Post", "Gain", "Difficulty", "Quiz", "Time", "Mode", "Feedback", "Actions"].map((h) => (
+                      {["Timestamp", "Student", "Topic", "Attempt", "Pre", "Post", "Gain", "Difficulty", "Quiz", "Time", "Mode", "ML Profile", "Feedback", "Actions"].map((h) => (
                         <th key={h} className="px-4 py-3.5 text-left font-bold text-slate-500 uppercase tracking-wider text-[10px] whitespace-nowrap">{h}</th>
                       ))}
                     </tr>
@@ -891,6 +909,7 @@ export default function AdminDashboard() {
                           </td>
                           <td className="px-4 py-3 font-medium text-indigo-600 whitespace-nowrap">{r.studentName || "Anonymous"}</td>
                           <td className="px-4 py-3 font-semibold text-slate-800 whitespace-nowrap">{r.topicTitle}</td>
+                          <td className="px-4 py-3 font-bold text-slate-700 whitespace-nowrap">#{r.attemptNumber || 1}</td>
                           <td className="px-4 py-3 text-slate-500">{r.preConfidence}</td>
                           <td className="px-4 py-3 text-slate-500">{r.postConfidence}</td>
                           <td className="px-4 py-3">
@@ -910,6 +929,17 @@ export default function AdminDashboard() {
                             {r.timeSpentSeconds ? `${Math.floor(r.timeSpentSeconds / 60)}m ${r.timeSpentSeconds % 60}s` : "—"}
                           </td>
                           <td className="px-4 py-3 text-slate-600 whitespace-nowrap">{r.preferredLearningMode}</td>
+                          <td className="px-4 py-3">
+                            {r.learningProfile ? (
+                              <div className="flex flex-wrap gap-1 w-32">
+                                {Object.entries(r.learningProfile).map(([key, val]) => (
+                                  <span key={key} className="px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 text-[9px] font-bold tracking-wider uppercase border border-blue-100" title={key}>{val}</span>
+                                ))}
+                              </div>
+                            ) : (
+                              <span className="text-slate-300 italic text-[10px]">Processing...</span>
+                            )}
+                          </td>
                           <td className="px-4 py-3 max-w-xs">
                             <p className="text-[11px] text-slate-500 italic truncate" title={r.feedbackText}>
                               {r.feedbackText || "—"}
@@ -964,7 +994,7 @@ export default function AdminDashboard() {
                 <table className="w-full text-xs">
                   <thead className="bg-slate-50 border-b border-slate-100 sticky top-0">
                     <tr>
-                      {["Timestamp", "Student", "Topic", "Score", "Improvement", "Sim Time", "Slide Time", "Card Time", "Clicks", "Content Consumed Before Attempt"].map((h) => (
+                      {["Timestamp", "Student", "Topic", "Attempt", "Score", "Improvement", "Sim Time", "Slide Time", "Card Time", "Clicks", "Content Consumed Before Attempt"].map((h) => (
                         <th key={h} className="px-4 py-3.5 text-left font-bold text-slate-500 uppercase tracking-wider text-[10px] whitespace-nowrap">{h}</th>
                       ))}
                     </tr>
@@ -978,6 +1008,7 @@ export default function AdminDashboard() {
                           </td>
                           <td className="px-4 py-3 font-medium text-indigo-600 whitespace-nowrap">{a.studentName || "Anonymous"}</td>
                           <td className="px-4 py-3 font-semibold text-slate-800 whitespace-nowrap">{a.topicTitle}</td>
+                          <td className="px-4 py-3 font-bold text-slate-700 whitespace-nowrap">#{a.attemptNumber || 1}</td>
                           <td className="px-4 py-3 font-bold text-slate-700 whitespace-nowrap">{a.attemptScore}%</td>
                           <td className="px-4 py-3">
                             {a.improvement === null || a.improvement === undefined ? (
