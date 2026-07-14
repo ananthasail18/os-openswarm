@@ -161,7 +161,45 @@ export default function App() {
     confusionText: string
   ) => {
     try {
+      if (!activeTopic) return;
+
+      const interaction_count = Object.values(interactionCountMap[selectedTopicId] || {}).reduce((a, b) => a + b, 0);
+      const time_visual_content = granularTimeMap[selectedTopicId]?.sim || 0;
+      const time_text_content = (granularTimeMap[selectedTopicId]?.slides || 0) + (granularTimeMap[selectedTopicId]?.cards || 0);
+      const visual_text_ratio = time_text_content > 0 ? time_visual_content / time_text_content : time_visual_content;
+      const theory_practice_ratio = time_visual_content > 0 ? time_text_content / time_visual_content : time_text_content;
+      const timeSpent = timeSpentMap[selectedTopicId] || 0;
+      const reflection_time_avg = timeSpent / (interaction_count || 1);
+      
+      let predictedProfile = null;
+      try {
+        const predRes = await fetch('/api/predict', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            interaction_count,
+            reflection_time_avg,
+            time_visual_content,
+            time_text_content,
+            quiz_score_visual: bestQuizScores[selectedTopicId] || 0,
+            quiz_score_text: bestQuizScores[selectedTopicId] || 0,
+            content_revisit_rate: 1.2, // Approx
+            avg_session_length: timeSpent,
+            navigation_jump_count: 5, // Approx
+            visual_text_ratio,
+            theory_practice_ratio
+          })
+        });
+        const predData = await predRes.json();
+        if (predData.status === 'success') {
+            predictedProfile = predData.learning_profile;
+        }
+      } catch (e) {
+        console.warn("ML Prediction failed (might be running locally without Vercel API):", e);
+      }
+
       const newRecord = {
+        id: Math.random().toString(36).substring(7),
         timestamp: new Date().toISOString(),
         topicId: selectedTopicId,
         topicTitle: activeTopic.title,
@@ -172,7 +210,7 @@ export default function App() {
         preferredLearningMode: preferredFormat,
         quizScore: bestQuizScores[selectedTopicId],
         timeSpentSeconds: timeSpentMap[selectedTopicId],
-        interactionCount: Object.values(interactionCountMap[selectedTopicId] || {}).reduce((a, b) => a + b, 0),
+        interactionCount: interaction_count,
         interactionsInSim: interactionCountMap[selectedTopicId]?.sim || 0,
         interactionsInSlides: interactionCountMap[selectedTopicId]?.slides || 0,
         interactionsInCards: interactionCountMap[selectedTopicId]?.cards || 0,
@@ -181,6 +219,7 @@ export default function App() {
         timeInCards: granularTimeMap[selectedTopicId]?.cards || 0,
         studentName: studentName,
         studentUid: studentUid,
+        learningProfile: predictedProfile,
       };
 
       await addDoc(collection(db, "telemetry"), newRecord);

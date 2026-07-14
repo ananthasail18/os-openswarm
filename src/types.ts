@@ -73,6 +73,7 @@ export interface TelemetryRecord {
   interactionsInSim?: number; // Clicks in 'sim' tab
   interactionsInSlides?: number; // Clicks in 'slides' tab
   interactionsInCards?: number; // Clicks in 'cards' tab
+  learningProfile?: Record<string, string>; // e.g. { ActiveReflective: "Active", ... }
 }
 
 export interface QuizAttemptRecord {
