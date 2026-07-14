@@ -47,6 +47,7 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<"dashboard" | "learn" | "tutor">("dashboard");
   const [telemetry, setTelemetry] = useState<TelemetryRecord[]>([]);
   const [selectedTopicId, setSelectedTopicId] = useState<TopicId>("paging");
+  const activeTopic = TOPICS[selectedTopicId];
   
   // Client-side tracking of unlocked/completed states
   const [preConfidenceMap, setPreConfidenceMap] = useState<Record<string, number>>({});
@@ -154,8 +155,7 @@ export default function App() {
     return () => clearInterval(interval);
   }, [activeTab, selectedTopicId, unlockedTopics, activeLearnModuleTab]);
 
-  const activeTopic = TOPICS[selectedTopicId];
-
+  // activeTopic moved up
   const handleUnlockTopic = (preConf: number) => {
     setPreConfidenceMap((prev) => ({
       ...prev,
