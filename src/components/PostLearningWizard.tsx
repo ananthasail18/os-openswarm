@@ -44,7 +44,7 @@ export default function PostLearningWizard({
   ];
 
   const handleNext = () => {
-    if (step < 3) {
+    if (step < 2) {
       setStep(step + 1);
     } else {
       onSubmit(postConfidence, difficulty, preferredFormat, confusionText);
@@ -72,7 +72,7 @@ export default function PostLearningWizard({
         <div className="p-6 border-b border-slate-100 flex items-center justify-between bg-slate-50">
           <div>
             <span className="text-[10px] tracking-wider uppercase font-bold text-slate-500">
-              Step {step} of 3 • Module evaluation
+              Step {step} of 2 • Module evaluation
             </span>
             <h3 className="font-bold text-slate-900 text-base">
               Evaluate Module: {topic.title}
@@ -91,7 +91,7 @@ export default function PostLearningWizard({
         <div className="h-1 bg-slate-100 w-full relative">
           <div
             className="h-full bg-slate-900 transition-all duration-350"
-            style={{ width: `${(step / 3) * 100}%` }}
+            style={{ width: `${(step / 2) * 100}%` }}
           />
         </div>
 
@@ -222,38 +222,8 @@ export default function PostLearningWizard({
                   ))}
                 </div>
               </div>
-            </div>
-          )}
-
-          {step === 3 && (
-            <div className="space-y-6 animate-slide-up">
-              <div className="text-center space-y-2">
-                <div className="inline-flex h-12 w-12 rounded-xl bg-slate-100 text-slate-900 items-center justify-center font-bold text-lg">
-                  3
-                </div>
-                <h4 className="text-lg font-bold text-slate-900">
-                  Describe Remaining Confusion points
-                </h4>
-                <p className="text-slate-500 text-xs">
-                  We use natural language reports to adjust and improve virtual tutoring parameters.
-                </p>
-              </div>
-
-              {/* Text feedback */}
-              <div className="space-y-2.5 pt-2">
-                <label className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                  Feedback Log (Descriptive)
-                </label>
-                <textarea
-                  value={confusionText}
-                  onChange={(e) => setConfusionText(e.target.value)}
-                  placeholder="What specifically remains confusing? How can virtual memory models be explained clearer to you? Let the professor know..."
-                  rows={4}
-                  className="w-full rounded-xl border border-slate-200 p-4 text-xs focus:ring-1 focus:ring-slate-900 focus:outline-hidden"
-                />
-              </div>
-
-              <div className="p-4 bg-slate-50 border border-slate-150 rounded-xl flex gap-3 text-[11px] text-slate-500 leading-relaxed">
+              
+              <div className="p-4 mt-6 bg-slate-50 border border-slate-150 rounded-xl flex gap-3 text-[11px] text-slate-500 leading-relaxed">
                 <span>ⓘ</span>
                 <span>
                   Submitting completion metrics saves telemetry to the Student Record file. This dynamically registers progress checkpoints and unlocks matching master credentials on your dashboard.
@@ -261,8 +231,6 @@ export default function PostLearningWizard({
               </div>
             </div>
           )}
-
-        </div>
 
         {/* Footer/Navigation Buttons */}
         <div className="p-6 border-t border-slate-100 bg-slate-50 flex items-center justify-between shrink-0">
@@ -285,8 +253,8 @@ export default function PostLearningWizard({
             type="button"
             className="flex items-center gap-2 px-6 py-2.5 rounded-lg text-xs font-bold bg-slate-900 hover:bg-slate-950 text-white shadow shadow-slate-900/10 cursor-pointer"
           >
-            <span>{step === 3 ? "Complete & Submit Evaluation" : "Continue"}</span>
-            {step === 3 ? <CheckCircle2 className="h-4 w-4" /> : <ArrowRight className="h-4 w-4" />}
+            <span>{step === 2 ? "Complete & Submit Evaluation" : "Continue"}</span>
+            {step === 2 ? <CheckCircle2 className="h-4 w-4" /> : <ArrowRight className="h-4 w-4" />}
           </button>
         </div>
 
