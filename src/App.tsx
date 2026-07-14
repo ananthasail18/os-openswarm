@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import Sidebar from "./components/Sidebar";
 import Dashboard from "./components/Dashboard";
 import PreLearningGate from "./components/PreLearningGate";
@@ -65,6 +65,17 @@ export default function App() {
   const [activeQuestionIdx, setActiveQuestionIdx] = useState<number>(0);
   const [selectedAnswerIdx, setSelectedAnswerIdx] = useState<number | null>(null);
   const [isQuizSubmitted, setIsQuizSubmitted] = useState<boolean>(false);
+
+  const currentQuizQuestion = activeTopic?.quiz?.[activeQuestionIdx];
+  const shuffledQuizOptions = useMemo(() => {
+    if (!currentQuizQuestion) return [];
+    const optionsWithIndex = currentQuizQuestion.options.map((opt, i) => ({ opt, originalIndex: i }));
+    for (let i = optionsWithIndex.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [optionsWithIndex[i], optionsWithIndex[j]] = [optionsWithIndex[j], optionsWithIndex[i]];
+    }
+    return optionsWithIndex;
+  }, [currentQuizQuestion]);
   const [score, setScore] = useState<number>(0);
 
   // Flashcards state
@@ -564,9 +575,10 @@ export default function App() {
                               </h3>
 
                               <div className="space-y-2">
-                                {q.options.map((opt, oIdx) => {
-                                  const isSelected = selectedAnswerIdx === oIdx;
-                                  const isCorrect = oIdx === q.answerIndex;
+                                {shuffledQuizOptions.map((item, displayIdx) => {
+                                  const { opt, originalIndex } = item;
+                                  const isSelected = selectedAnswerIdx === originalIndex;
+                                  const isCorrect = originalIndex === q.answerIndex;
 
                                   let buttonStyle = "bg-slate-50 hover:bg-slate-100 text-slate-800 border-slate-200";
                                   if (isSelected && !isQuizSubmitted) {
@@ -583,8 +595,8 @@ export default function App() {
 
                                   return (
                                     <button
-                                      key={oIdx}
-                                      onClick={() => !isQuizSubmitted && setSelectedAnswerIdx(oIdx)}
+                                      key={originalIndex}
+                                      onClick={() => !isQuizSubmitted && setSelectedAnswerIdx(originalIndex)}
                                       disabled={isQuizSubmitted}
                                       className={`w-full py-3.5 px-4 rounded-xl border text-left text-xs transition-all flex justify-between items-center ${
                                         isQuizSubmitted ? "cursor-not-allowed" : "cursor-pointer"
