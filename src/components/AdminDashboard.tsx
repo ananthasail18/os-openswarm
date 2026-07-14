@@ -351,9 +351,9 @@ export default function AdminDashboard() {
         });
       }
       setLastRefreshed(new Date());
-    } catch (err) {
+    } catch (err: any) {
       console.error(err);
-      setError("Failed to load data from Firebase Firestore.");
+      setError(`Failed to load data from Firebase Firestore. Error: ${err?.message || String(err)}`);
     } finally {
       setLoading(false);
     }
