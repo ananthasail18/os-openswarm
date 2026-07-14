@@ -18,7 +18,9 @@ app.use(express.json());
 
 // Initialize Gemini SDK with User-Agent header for telemetry tracking
 let checkApiKeyAndInitialize = (): GoogleGenAI | null => {
-  const apiKey = process.env.GEMINI_API_KEY;
+  // Use Vercel environment variable, fallback to hardcoded key for this prototype
+  const apiKey = process.env.GEMINI_API_KEY || "AIzaSyB9Hy_bbkc6VaVScX52_Cpxc_Fh2K6LeIk";
+  
   if (!apiKey) {
     console.warn("WARNING: GEMINI_API_KEY environment variable is not defined. AI Tutor chat will be disabled.");
     return null;
