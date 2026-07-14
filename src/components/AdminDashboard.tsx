@@ -255,7 +255,7 @@ export default function AdminDashboard() {
       
       snapshot.forEach(d => {
         const r = { id: d.id, ...d.data() } as TelemetryRecord;
-        const identifier = r.studentUid || r.studentName || "unknown";
+        const identifier = (r.studentName || "unknown").toLowerCase().trim();
         const key = `${identifier}_${r.topicId}`;
         telemetryAttemptCounts[key] = (telemetryAttemptCounts[key] || 0) + 1;
         r.attemptNumber = telemetryAttemptCounts[key];
@@ -274,8 +274,7 @@ export default function AdminDashboard() {
       const quizAttemptCounts: Record<string, number> = {};
       
       const processedAttempts = attemptsData.map(a => {
-        // Fallback to studentName if studentUid is missing (for older data)
-        const identifier = a.studentUid || a.studentName || "unknown";
+        const identifier = (a.studentName || "unknown").toLowerCase().trim();
         const key = `${identifier}_${a.topicId}`;
         
         quizAttemptCounts[key] = (quizAttemptCounts[key] || 0) + 1;
