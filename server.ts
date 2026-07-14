@@ -11,10 +11,29 @@ import dotenv from "dotenv";
 
 dotenv.config();
 
+import { rateLimit } from "express-rate-limit";
+
 const app = express();
 const PORT = 3000;
 
+app.set('trust proxy', 1); // Trust first proxy for Vercel
+
+// Global rate limit: 100 requests per 15 minutes
+const globalLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 100,
+  message: { success: false, error: "Too many requests from this IP, please try again after 15 minutes" }
+});
+
+// Strict rate limit for AI endpoints: 15 requests per minute
+const apiLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 15,
+  message: { success: false, error: "Too many AI requests from this IP, please try again in a minute" }
+});
+
 app.use(express.json());
+app.use(globalLimiter);
 
 // Initialize Gemini SDK with User-Agent header for telemetry tracking
 let checkApiKeyAndInitialize = (): GoogleGenAI | null => {
@@ -317,7 +336,7 @@ app.post("/api/telemetry/reset", (req, res) => {
 });
 
 // 4. Client AI Chat Tutor Channel Proxy (to hide keys)
-app.post("/api/tutor", async (req, res) => {
+app.post("/api/tutor", apiLimiter, async (req, res) => {
   const { message, topicContext, history } = req.body;
 
   if (!message) {

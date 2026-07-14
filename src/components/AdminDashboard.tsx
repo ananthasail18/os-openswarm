@@ -893,7 +893,7 @@ export default function AdminDashboard() {
                 <table className="w-full text-xs">
                   <thead className="bg-slate-50 border-b border-slate-100 sticky top-0">
                     <tr>
-                      {["Timestamp", "Student", "Topic", "Attempt", "Pre", "Post", "Gain", "Difficulty", "Quiz", "Time", "Mode", "ML Profile", "Feedback", "Actions"].map((h) => (
+                      {["Timestamp", "Student", "Topic", "Attempt", "Pre", "Post", "Gain", "Difficulty", "Quiz", "Time", "Mode", "ML Profile", "Feedback"].map((h) => (
                         <th key={h} className="px-4 py-3.5 text-left font-bold text-slate-500 uppercase tracking-wider text-[10px] whitespace-nowrap">{h}</th>
                       ))}
                     </tr>
@@ -943,18 +943,6 @@ export default function AdminDashboard() {
                             <p className="text-[11px] text-slate-500 italic truncate" title={r.feedbackText}>
                               {r.feedbackText || "—"}
                             </p>
-                          </td>
-                          <td className="px-4 py-3">
-                            <button
-                              onClick={() => handleDelete(r.id)}
-                              disabled={deletingId === r.id}
-                              className="h-7 w-7 rounded-lg bg-slate-100 hover:bg-red-100 text-slate-400 hover:text-red-600 flex items-center justify-center transition-all cursor-pointer disabled:opacity-50"
-                              title="Delete record"
-                            >
-                              {deletingId === r.id
-                                ? <RefreshCw className="h-3 w-3 animate-spin" />
-                                : <Trash2 className="h-3 w-3" />}
-                            </button>
                           </td>
                         </tr>
                       );

@@ -1,0 +1,16 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      // 1. Allow anyone to read the data (needed for your Admin Dashboard)
+      allow read: if true;
+      
+      // 2. Allow anyone to create new records (needed for students to submit data)
+      allow create: if true;
+      
+      // 3. Block everyone from updating or deleting data!
+      // This guarantees trolls cannot modify or delete your ML dataset.
+      allow update, delete: if false; 
+    }
+  }
+}
