@@ -1,28 +1,25 @@
-<div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://ai.google.dev/static/site-assets/images/share-ais-513315318.png" />
-</div>
+# OS Memory Management AI Simulator
 
-# OS Memory Management Pedagogical Simulator
+An interactive, AI-powered educational web application designed to teach Operating Systems Memory Management concepts while dynamically collecting telemetry data to predict student learning styles using Machine Learning.
 
-An interactive, AI-powered educational web application designed to teach complex Operating Systems Memory Management concepts (like Paging, Page Tables, and Address Translation). 
-
-Built with React, TailwindCSS, Firebase, and the Google Gemini API, this platform acts as both a learning environment for students and a powerful data collection engine for educational researchers.
+This platform serves as the front-end data collection engine and real-time inference interface for a Machine Learning project on adaptive education.
 
 ## ✨ Key Features
 
-* **🧠 AI Virtual Professor:** A context-aware chatbot powered by Gemini 1.5 Pro that guides students, explains complex formulas, and dynamically generates practice problems based on the student's current topic.
-* **🎮 Interactive Visual Simulators:** Drag-and-drop memory allocation simulators that help students visualize abstract concepts like page tables and frames.
-* **📚 Multi-Modal Learning:** Content is delivered through interactive simulations, traditional slide decks, and flashcards to cater to different learning styles.
-* **📊 Deep Learning Analytics:** Tracks granular telemetry data (e.g., seconds spent in the simulator vs slides, exact click counts per space) to identify student learning styles.
-* **📈 Admin Dashboard:** A comprehensive, password-protected dashboard to visualize student confidence gains, quiz scores, and difficulty ratings.
-* **📥 CSV Export for Machine Learning:** One-click CSV exports of granular student interaction data, perfectly formatted to be fed into a Random Forest machine learning model for predicting student learning styles.
+* **🧠 Real-Time ML Predictions:** As students interact with the platform, their granular telemetry data is sent to a Python Serverless Function (`/api/predict`) that runs inference on a pre-trained ML model to classify their learning style.
+* **🎓 AI Virtual Professor:** A context-aware chatbot powered by Gemini that guides students, explains complex formulas, and dynamically generates practice problems based on the student's current topic.
+* **🎮 Interactive Visual Simulators:** Drag-and-drop memory allocation simulators that help students visualize abstract concepts like page tables, TLB, and segmentation.
+* **📊 Deep Learning Analytics & Telemetry:** Tracks highly granular data (e.g., seconds spent in the simulator vs slides, exact click counts per space, attempt scores) and securely stores it in Firebase Firestore.
+* **📈 Admin Console (`/admin`):** A comprehensive dashboard to visualize student confidence gains, quiz scores, chronological event logs, and their ML-predicted learning profiles.
+* **🔒 Secure by Design:** Implements `express-rate-limit` on the backend to prevent API spam and strict Firebase Security Rules (`firestore.rules`) to guarantee the integrity of the ML dataset against unauthorized modifications or deletions.
 
 ## 🚀 Getting Started
 
 ### Prerequisites
 * Node.js (v18+)
-* A Google Gemini API Key
-* A Firebase Project (with Firestore enabled)
+* Python 3.9+ (For local ML testing)
+* Google Gemini API Key
+* Firebase Project (Firestore enabled)
 
 ### Local Setup
 
@@ -38,15 +35,17 @@ Built with React, TailwindCSS, Firebase, and the Google Gemini API, this platfor
    ```
 
 3. **Configure Environment Variables:**
-   Create a `.env` file in the root directory and add your API keys:
+   Create a `.env` file in the root directory:
    ```env
-   VITE_GEMINI_API_KEY=your_gemini_api_key_here
    VITE_FIREBASE_API_KEY=your_firebase_api_key
    VITE_FIREBASE_AUTH_DOMAIN=your_project.firebaseapp.com
    VITE_FIREBASE_PROJECT_ID=your_project_id
    VITE_FIREBASE_STORAGE_BUCKET=your_project.appspot.com
    VITE_FIREBASE_MESSAGING_SENDER_ID=your_sender_id
    VITE_FIREBASE_APP_ID=your_app_id
+   
+   # For local server testing
+   GEMINI_API_KEY=your_gemini_api_key
    ```
 
 4. **Run the development server:**
@@ -54,9 +53,19 @@ Built with React, TailwindCSS, Firebase, and the Google Gemini API, this platfor
    npm run dev
    ```
 
-## ☁️ Deployment
+## ☁️ Architecture & Deployment
 
-This project is configured to be deployed seamlessly on **Vercel**.
+This project utilizes a hybrid architecture and is configured to be deployed on **Vercel**:
+* **Frontend:** React + TailwindCSS (Vite).
+* **Node.js Backend:** Express (`server.ts`) handles rate-limiting and acts as a secure proxy for the Gemini AI Tutor.
+* **Python Backend:** Flask (`api/predict.py`) handles the real-time Machine Learning predictions.
+* **Database:** Firebase Firestore securely handles telemetry storage.
+
+### Deploying to Vercel
 1. Connect your GitHub repository to Vercel.
-2. In your Vercel Project Settings, add all the environment variables listed in the `.env` section above.
-3. Deploy!
+2. Ensure Vercel automatically detects the `vercel.json` configuration.
+3. In your Vercel Project Settings, add all the environment variables listed in the `.env` section, plus `GEMINI_API_KEY`.
+4. Deploy!
+
+### Securing Firebase
+Ensure you copy the contents of `firestore.rules` into your Firebase Console > Firestore > Rules tab to protect your collected ML data.
