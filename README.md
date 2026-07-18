@@ -1,40 +1,67 @@
-# OS Memory Management AI Simulator
+# OS Memory Management AI Simulator (OpenSwarm)
 
-An interactive, AI-powered educational web application designed to teach Operating Systems Memory Management concepts while dynamically collecting telemetry data to predict student learning styles using Machine Learning.
+An interactive, AI-powered educational web application designed to teach Operating Systems Memory Management concepts. It dynamically collects user telemetry data to predict student learning styles using Machine Learning, and orchestrates a **Multi-Agent Swarm** to synthesize personalized, adaptive learning materials (slides, flashcards, quizzes, mind maps, and curated YouTube video reels).
 
-This platform serves as the front-end data collection engine and real-time inference interface for a Machine Learning project on adaptive education.
+This platform serves as the front-end data collection engine, real-time inference interface, and adaptive output viewer for a hybrid AI educational system.
 
-## ✨ Key Features
+---
 
-* **🧠 Real-Time ML Predictions:** As students interact with the platform, their granular telemetry data is sent to a Python Serverless Function (`/api/predict`) that runs inference on a pre-trained ML model to classify their learning style.
-* **🎓 AI Virtual Professor:** A context-aware chatbot powered by Gemini that guides students, explains complex formulas, and dynamically generates practice problems based on the student's current topic.
-* **🎮 Interactive Visual Simulators:** Drag-and-drop memory allocation simulators that help students visualize abstract concepts like page tables, TLB, and segmentation.
-* **📊 Deep Learning Analytics & Telemetry:** Tracks highly granular data (e.g., seconds spent in the simulator vs slides, exact click counts per space, attempt scores) and securely stores it in Firebase Firestore.
-* **📈 Admin Console (`/admin`):** A comprehensive dashboard to visualize student confidence gains, quiz scores, chronological event logs, and their ML-predicted learning profiles.
-* **🔒 Secure by Design:** Implements `express-rate-limit` on the backend to prevent API spam and strict Firebase Security Rules (`firestore.rules`) to guarantee the integrity of the ML dataset against unauthorized modifications or deletions.
+## 🛠️ Technical Stack
+
+### 1. Frontend & Client-Side
+* **Core:** React (TypeScript) + Vite
+* **Styling:** CSS
+* **Visualization & Analytics:** Recharts (Bento-box charts for pre- vs. post-confidence shifts, learning modes, complexity curves, and quiz performance metrics)
+* **Icons:** Lucide React
+
+### 2. Machine Learning & Telemetry
+* **Model:** Random Forest Classifier (Multi-output classifiers trained on granular user interaction patterns to predict student learning profiles)
+* **Prediction Server:** Flask Python API endpoint (`/api/predict`) serving pre-trained classifiers (`joblib` serialized pipelines with standard scalers)
+* **Telemetry Collection:** Tracks granular events:
+  * Total interaction count
+  * Average reflection time per module
+  * Visual interactive simulator duration vs. slide/card reading duration
+  * Concept quiz scores
+  * Navigation jump/revisit counts
+
+### 3. Multi-Agent Swarm Orchestrator (OpenSwarm)
+* **Framework:** Custom Swarm Orchestrator (`api/swarm/orchestrator.py`)
+* **LLM Engine:** Meta Llama-3.1-8B-Instruct (via OpenRouter API)
+* **Swarm Roles:**
+  * **RAG Agent:** Extracts structured syllabus outlines from uploaded PDF documents using `pdfplumber`.
+  * **Evaluator Agent:** Ingests student telemetry logs, triggers the Random Forest ML classifier, and identifies the student's learning profile (Active/Reflective, Sensing/Intuitive, Sequential/Global, Visual/Verbal).
+  * **Builder Agent:** Translates the Evaluator's cognitive profile insights and the RAG syllabus outline into customized module formatting instructions (e.g., specifying slide depth, interactive flashcard targets, or mind map structures).
+  * **Synthesis Agent:** Builds a clean JSON curriculum node containing custom slides, evaluation flashcards, practice quizzes, interactive mapping diagrams, and triggers real-time search queries for curated computer science YouTube videos using the `youtubesearchpython` API.
+
+---
 
 ## 🚀 Getting Started
 
 ### Prerequisites
 * Node.js (v18+)
-* Python 3.9+ (For local ML testing)
-* Google Gemini API Key
+* Python 3.9+
+* Google Gemini API Key / OpenRouter API Key
 * Firebase Project (Firestore enabled)
 
 ### Local Setup
 
 1. **Clone the repository:**
    ```bash
-   git clone https://github.com/ananthasail18/os-memory-management.git
-   cd os-memory-management
+   git clone https://github.com/ananthasail18/os-openswarm.git
+   cd os-openswarm
    ```
 
-2. **Install dependencies:**
+2. **Install frontend dependencies:**
    ```bash
    npm install
    ```
 
-3. **Configure Environment Variables:**
+3. **Install python server dependencies:**
+   ```bash
+   pip install -r api/requirements.txt
+   ```
+
+4. **Configure Environment Variables:**
    Create a `.env` file in the root directory:
    ```env
    VITE_FIREBASE_API_KEY=your_firebase_api_key
@@ -44,28 +71,11 @@ This platform serves as the front-end data collection engine and real-time infer
    VITE_FIREBASE_MESSAGING_SENDER_ID=your_sender_id
    VITE_FIREBASE_APP_ID=your_app_id
    
-   # For local server testing
-   GEMINI_API_KEY=your_gemini_api_key
+   # Server API Keys
+   OPENROUTER_API_KEY=your_openrouter_api_key
    ```
 
-4. **Run the development server:**
-   ```bash
-   npm run dev
-   ```
+5. **Run the application:**
+   - **Frontend:** `npm run dev`
+   - **Python API Server:** `python local_flask.py`
 
-## ☁️ Architecture & Deployment
-
-This project utilizes a hybrid architecture and is configured to be deployed on **Vercel**:
-* **Frontend:** React + TailwindCSS (Vite).
-* **Node.js Backend:** Express (`server.ts`) handles rate-limiting and acts as a secure proxy for the Gemini AI Tutor.
-* **Python Backend:** Flask (`api/predict.py`) handles the real-time Machine Learning predictions.
-* **Database:** Firebase Firestore securely handles telemetry storage.
-
-### Deploying to Vercel
-1. Connect your GitHub repository to Vercel.
-2. Ensure Vercel automatically detects the `vercel.json` configuration.
-3. In your Vercel Project Settings, add all the environment variables listed in the `.env` section, plus `GEMINI_API_KEY`.
-4. Deploy!
-
-### Securing Firebase
-Ensure you copy the contents of `firestore.rules` into your Firebase Console > Firestore > Rules tab to protect your collected ML data.

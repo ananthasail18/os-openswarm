@@ -3,22 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-export type TopicId =
-  | "paging"
-  | "page_tables"
-  | "address_translation"
-  | "segmentation"
-  | "fragmentation"
-  | "first_fit"
-  | "best_fit"
-  | "worst_fit"
-  | "demand_paging"
-  | "page_fault_handling"
-  | "fifo"
-  | "lru"
-  | "optimal_replacement"
-  | "thrashing"
-  | "tlb_access";
+export type TopicId = string;
 
 export interface QuizQuestion {
   id: number;
@@ -50,6 +35,7 @@ export interface TopicInfo {
   flashcards: Flashcard[];
   quiz: QuizQuestion[];
   mindMap: string;
+  mediaReels?: { platform: string; url: string; title: string }[];
 }
 
 export interface TelemetryRecord {

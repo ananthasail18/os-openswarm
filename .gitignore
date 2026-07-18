@@ -8,3 +8,18 @@ coverage/
 !.env.example
 
 .vercel
+
+# Python virtual environments & cache
+venv/
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Agent system generated files & local databases/telemetry logs if needed
+.system_generated/
+flask.log
+.agents/
+openswarm/
+

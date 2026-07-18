@@ -77,7 +77,11 @@ export const TOPICS: Record<string, TopicInfo> = {
         explanation: "The number of pages is the logical address space divided by the page size: 2^32 / 2^12 = 2^20 pages."
       }
     ],
-    mindMap: "Memory Management -> Non-contiguous -> Paging -> [Pages (Logical), Frames (Physical), Page Table]"
+    mindMap: "Memory Management -> Non-contiguous -> Paging -> [Pages (Logical), Frames (Physical), Page Table]",
+    mediaReels: [
+      { platform: "youtube", url: "https://www.youtube.com/embed/qcBIvnQtObc", title: "OS Paging Explained" },
+      { platform: "youtube", url: "https://www.youtube.com/embed/5OJU8lsMtIM", title: "Memory Management: Paging" }
+    ]
   },
   page_tables: {
     id: "page_tables",

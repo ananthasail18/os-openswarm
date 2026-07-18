@@ -21,16 +21,75 @@ import {
   AreaChart,
   Area,
 } from "recharts";
-import { Award, CheckCircle, BrainCircuit, Play, History, GraduationCap, BookOpen, Sparkles, ArrowRight, HelpCircle } from "lucide-react";
+import { Award, CheckCircle, BrainCircuit, Play, History, GraduationCap, BookOpen, Sparkles, ArrowRight, HelpCircle, Upload } from "lucide-react";
 import { TelemetryRecord } from "../types";
 import { TOPICS } from "../data";
 
 interface DashboardProps {
   telemetry: TelemetryRecord[];
   onExploreTopic: (topicId: string) => void;
+  onGenerateProfileContent: (targetTopic: string) => void;
+  isGeneratingProfileContent: boolean;
+  onPdfUpload: (file: File) => void;
 }
 
-export default function Dashboard({ telemetry, onExploreTopic }: DashboardProps) {
+export default function Dashboard({ telemetry, onExploreTopic, onGenerateProfileContent, isGeneratingProfileContent, onPdfUpload }: DashboardProps) {
+  const [learnerProfile, setLearnerProfile] = React.useState<string | null>(null);
+  const [isFetchingProfile, setIsFetchingProfile] = React.useState(false);
+
+  const [chartOrder, setChartOrder] = React.useState<string[]>(() => {
+    const saved = localStorage.getItem("dashboard_charts_order");
+    if (saved) {
+      try {
+        return JSON.parse(saved);
+      } catch (e) {}
+    }
+    return ["confidence", "complexity", "formats", "feedback"];
+  });
+
+  const handleDragStart = (e: React.DragEvent, id: string) => {
+    e.dataTransfer.setData("text/plain", id);
+  };
+
+  const handleDrop = (e: React.DragEvent, targetId: string) => {
+    e.preventDefault();
+    const draggedId = e.dataTransfer.getData("text/plain");
+    if (draggedId && draggedId !== targetId) {
+      setChartOrder((prev) => {
+        const newOrder = [...prev];
+        const draggedIndex = newOrder.indexOf(draggedId);
+        const targetIndex = newOrder.indexOf(targetId);
+        newOrder.splice(draggedIndex, 1);
+        newOrder.splice(targetIndex, 0, draggedId);
+        localStorage.setItem("dashboard_charts_order", JSON.stringify(newOrder));
+        return newOrder;
+      });
+    }
+  };
+
+  const handleDragOver = (e: React.DragEvent) => {
+    e.preventDefault();
+  };
+
+  React.useEffect(() => {
+    if (telemetry.length > 0) {
+      setIsFetchingProfile(true);
+      fetch("http://127.0.0.1:8002/api/profile", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ telemetry })
+      })
+      .then(res => res.json())
+      .then(data => {
+        if (data.status === "success") {
+          setLearnerProfile(data.profile);
+        }
+      })
+      .catch(console.error)
+      .finally(() => setIsFetchingProfile(false));
+    }
+  }, [telemetry]);
+
   const recordsCount = telemetry.length;
 
   const totalCompletions = telemetry.length;
@@ -137,6 +196,135 @@ export default function Dashboard({ telemetry, onExploreTopic }: DashboardProps)
 
   const recTopic = TOPICS[recommendedTopicId] || TOPICS["paging"];
 
+  const renderChart = (id: string) => {
+    switch (id) {
+      case "confidence":
+        return (
+            <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs space-y-4 h-full pointer-events-auto">
+              <div>
+                <h3 className="text-xs uppercase tracking-wider font-bold text-slate-500">Confidence Shift Comparison</h3>
+                <p className="text-[10px] text-slate-400 font-medium">Assess before-and-after confidence indexes across modules</p>
+              </div>
+              <div className="h-64 pt-2">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={confidenceData} margin={{ top: 5, right: 10, left: -25, bottom: 5 }}>
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
+                    <XAxis dataKey="name" tick={{ fontSize: 9 }} stroke="#94a3b8" />
+                    <YAxis domain={[1, 5]} tick={{ fontSize: 9 }} stroke="#94a3b8" />
+                    <Tooltip contentStyle={{ fontSize: "11px", borderRadius: "8px", border: "1px solid #e2e8f0" }} />
+                    <Legend wrapperStyle={{ fontSize: "10px" }} />
+                    <Bar dataKey="Pre-Confidence" fill="#cbd5e1" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="Post-Confidence" fill="#0f172a" radius={[4, 4, 0, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            </div>
+        );
+      case "complexity":
+        return (
+            <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs space-y-4 h-full pointer-events-auto">
+              <div>
+                <h3 className="text-xs uppercase tracking-wider font-bold text-slate-500">Complexity Curve Tracker</h3>
+                <p className="text-[10px] text-slate-400 font-medium">Difficulty profile trends for active classrooms</p>
+              </div>
+              <div className="h-64 pt-2">
+                <ResponsiveContainer width="100%" height="100%">
+                  <AreaChart data={difficultyData} margin={{ top: 5, right: 10, left: -25, bottom: 5 }}>
+                    <defs>
+                      <linearGradient id="colorDifficulty" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor="#0f172a" stopOpacity={0.15} />
+                        <stop offset="95%" stopColor="#0f172a" stopOpacity={0} />
+                      </linearGradient>
+                    </defs>
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
+                    <XAxis dataKey="name" tick={{ fontSize: 9 }} stroke="#94a3b8" />
+                    <YAxis domain={[1, 5]} tick={{ fontSize: 9 }} stroke="#94a3b8" />
+                    <Tooltip contentStyle={{ fontSize: "11px", borderRadius: "8px", border: "1px solid #e2e8f0" }} />
+                    <Area type="monotone" dataKey="Difficulty" stroke="#0f172a" strokeWidth={2} fillOpacity={1} fill="url(#colorDifficulty)" />
+                  </AreaChart>
+                </ResponsiveContainer>
+              </div>
+            </div>
+        );
+      case "formats":
+        return (
+            <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs space-y-4 h-full pointer-events-auto">
+              <div>
+                <h3 className="text-xs uppercase tracking-wider font-bold text-slate-500">Methodology Formats Distribution</h3>
+                <p className="text-[10px] text-slate-400 font-medium">Percentage of most effective learning materials utilized</p>
+              </div>
+              <div className="h-64 grid grid-cols-5 items-center">
+                <div className="col-span-3 h-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <PieChart>
+                      <Tooltip contentStyle={{ fontSize: "11px", borderRadius: "8px", border: "1px solid #e2e8f0" }} />
+                      <Pie
+                        data={formatData}
+                        cx="50%"
+                        cy="50%"
+                        innerRadius={50}
+                        outerRadius={80}
+                        paddingAngle={5}
+                        dataKey="value"
+                      >
+                        {formatData.map((entry, index) => (
+                          <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                        ))}
+                      </Pie>
+                    </PieChart>
+                  </ResponsiveContainer>
+                </div>
+                <div className="col-span-2 space-y-2">
+                  {formatData.map((entry, idx) => (
+                    <div key={idx} className="flex items-center gap-2 text-[10px] text-slate-600 font-semibold leading-relaxed">
+                      <span className="h-2 w-2 rounded-full shrink-0" style={{ backgroundColor: COLORS[idx % COLORS.length] }} />
+                      <span className="truncate">{entry.name}: {entry.value} Survs</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+        );
+      case "feedback":
+        return (
+            <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs flex flex-col justify-between h-full pointer-events-auto">
+              <div className="space-y-4">
+                <div>
+                  <h3 className="text-xs uppercase tracking-wider font-bold text-slate-500">Qualitative feedback logs</h3>
+                  <p className="text-[10px] text-slate-400 font-medium">Logged points of confusion for adaptive lesson tweaking</p>
+                </div>
+                <div className="space-y-2.5 max-h-[190px] overflow-y-auto">
+                  {telemetry
+                    .filter((r) => r.feedbackText.trim() !== "")
+                    .map((r, idx) => (
+                      <div
+                        key={idx}
+                        className="p-3 bg-slate-50 border border-slate-150 rounded-xl space-y-1 hover:bg-slate-100/50 transition-all group shrink-0"
+                      >
+                        <div className="flex justify-between items-center">
+                          <span className="text-[10px] font-bold text-slate-800">{r.topicTitle}</span>
+                          <button
+                            onClick={() => onExploreTopic(r.topicId)}
+                            className="text-[9px] text-indigo-650 hover:underline flex items-center gap-1 font-bold cursor-pointer opacity-0 group-hover:opacity-100 transition-opacity"
+                          >
+                            <span>Study</span>
+                            <Play className="h-2.5 w-2.5" />
+                          </button>
+                        </div>
+                        <p className="text-[11px] text-slate-500 leading-normal italic">
+                          " {r.feedbackText} "
+                        </p>
+                      </div>
+                    ))}
+                </div>
+              </div>
+            </div>
+        );
+      default:
+        return null;
+    }
+  };
+
   return (
     <div className="flex-1 overflow-y-auto bg-slate-50/50 p-8 h-screen">
       {/* Title Header */}
@@ -147,14 +335,58 @@ export default function Dashboard({ telemetry, onExploreTopic }: DashboardProps)
         </div>
       </div>
 
+      {learnerProfile && (
+        <div className="mb-8 p-6 bg-gradient-to-br from-indigo-50 to-blue-50 border border-indigo-100 rounded-2xl shadow-sm">
+          <div className="flex items-center space-x-3 mb-3">
+            <Sparkles className="w-6 h-6 text-indigo-500" />
+            <h3 className="text-lg font-bold text-indigo-900">AI Learner Profile</h3>
+          </div>
+          <p className="text-sm text-indigo-800 leading-relaxed whitespace-pre-wrap">{learnerProfile}</p>
+        </div>
+      )}
+
       {telemetry.length === 0 ? (
-        <div className="bg-white border border-slate-200 rounded-2xl p-12 text-center max-w-xl mx-auto my-12 space-y-4">
+        <div className="bg-white border border-slate-200 rounded-2xl p-12 text-center max-w-xl mx-auto my-12 space-y-6">
           <GraduationCap className="h-12 w-12 text-slate-350 mx-auto" />
           <div className="space-y-1.5">
             <h3 className="text-sm font-bold text-slate-905">No Active Student Record</h3>
             <p className="text-xs text-slate-500 px-6">
               You haven't completed any syllabus classrooms or feedback telemetry surveys yet. Jump into the **Virtual Classrooms** module tab and evaluation wizard to start charting your metrics!
             </p>
+          </div>
+
+          <div className="flex flex-col sm:flex-row gap-3 pt-2 justify-center">
+            <button
+              onClick={() => onGenerateProfileContent("Virtual Memory")}
+              disabled={isGeneratingProfileContent}
+              className="bg-gradient-to-r from-purple-500 to-indigo-500 hover:from-purple-600 hover:to-indigo-600 text-white font-medium py-3 px-6 rounded-xl transition-all shadow-sm flex items-center justify-center space-x-2 disabled:opacity-50"
+            >
+              <BrainCircuit className="w-4 h-4" />
+              <span>
+                {isGeneratingProfileContent ? "Generating..." : "Generate AI Session"}
+              </span>
+            </button>
+            <label
+              className={`bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white font-medium py-3 px-6 rounded-xl transition-all shadow-sm flex items-center justify-center space-x-2 cursor-pointer ${
+                isGeneratingProfileContent ? "opacity-50 pointer-events-none" : ""
+              }`}
+            >
+              <Upload className="w-4 h-4" />
+              <span>Upload PDF</span>
+              <input
+                type="file"
+                accept=".pdf"
+                className="hidden"
+                disabled={isGeneratingProfileContent}
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file) {
+                    onPdfUpload(file);
+                    e.target.value = "";
+                  }
+                }}
+              />
+            </label>
           </div>
         </div>
       ) : (
@@ -222,139 +454,65 @@ export default function Dashboard({ telemetry, onExploreTopic }: DashboardProps)
                 )}
               </div>
 
-              <button
-                onClick={() => onExploreTopic(recTopic.id)}
-                className="px-6 py-4.5 rounded-xl bg-white hover:bg-slate-100 text-slate-900 text-xs font-bold tracking-tight shadow-md flex items-center justify-center gap-2 cursor-pointer transition-all duration-150 shrink-0 self-start md:self-center"
-              >
-                <span>{isReviewSuggestion ? "Launch Review Module" : "Launch Next Module"}</span>
-                <ArrowRight className="h-4 w-4" />
-              </button>
+              <div className="flex gap-3 flex-wrap">
+                <button
+                  onClick={() => onExploreTopic(recommendedTopicId)}
+                  className="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white font-medium py-3 px-6 rounded-xl transition-all shadow-sm shadow-indigo-200 flex items-center justify-center space-x-2"
+                >
+                  <Play className="w-4 h-4" />
+                  <span>Resume with {recTopic.title}</span>
+                </button>
+                <button
+                  onClick={() => onGenerateProfileContent(recTopic.title)}
+                  disabled={isGeneratingProfileContent}
+                  className="flex-1 bg-gradient-to-r from-purple-500 to-indigo-500 hover:from-purple-600 hover:to-indigo-600 text-white font-medium py-3 px-6 rounded-xl transition-all shadow-sm flex items-center justify-center space-x-2 disabled:opacity-50"
+                >
+                  <BrainCircuit className="w-4 h-4" />
+                  <span>
+                    {isGeneratingProfileContent ? "Generating Swarm Session..." : "Generate AI Session"}
+                  </span>
+                </button>
+                <label
+                  className={`flex-1 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white font-medium py-3 px-6 rounded-xl transition-all shadow-sm flex items-center justify-center space-x-2 cursor-pointer ${
+                    isGeneratingProfileContent ? "opacity-50 pointer-events-none" : ""
+                  }`}
+                >
+                  <Upload className="w-4 h-4" />
+                  <span>Upload PDF</span>
+                  <input
+                    type="file"
+                    accept=".pdf"
+                    className="hidden"
+                    disabled={isGeneratingProfileContent}
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (file) {
+                        onPdfUpload(file);
+                        e.target.value = ""; // Reset so same file can be re-uploaded
+                      }
+                    }}
+                  />
+                </label>
+              </div>
             </div>
           </div>
 
+
+
           {/* Charts grid */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            
-            {/* Pre vs Post delta shift chart */}
-            <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs space-y-4">
-              <div>
-                <h3 className="text-xs uppercase tracking-wider font-bold text-slate-500">Confidence Shift Comparison</h3>
-                <p className="text-[10px] text-slate-400 font-medium">Assess before-and-after confidence indexes across modules</p>
+            {chartOrder.map((id) => (
+              <div
+                key={id}
+                draggable
+                onDragStart={(e) => handleDragStart(e, id)}
+                onDrop={(e) => handleDrop(e, id)}
+                onDragOver={handleDragOver}
+                className="cursor-move transform transition-transform duration-200 active:scale-[0.98] active:z-10 relative"
+              >
+                {renderChart(id)}
               </div>
-              <div className="h-64 pt-2">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={confidenceData} margin={{ top: 5, right: 10, left: -25, bottom: 5 }}>
-                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
-                    <XAxis dataKey="name" tick={{ fontSize: 9 }} stroke="#94a3b8" />
-                    <YAxis domain={[1, 5]} tick={{ fontSize: 9 }} stroke="#94a3b8" />
-                    <Tooltip contentStyle={{ fontSize: "11px", borderRadius: "8px", border: "1px solid #e2e8f0" }} />
-                    <Legend wrapperStyle={{ fontSize: "10px" }} />
-                    <Bar dataKey="Pre-Confidence" fill="#cbd5e1" radius={[4, 4, 0, 0]} />
-                    <Bar dataKey="Post-Confidence" fill="#0f172a" radius={[4, 4, 0, 0]} />
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-            </div>
-
-            {/* Difficulty rating trend block */}
-            <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs space-y-4">
-              <div>
-                <h3 className="text-xs uppercase tracking-wider font-bold text-slate-500">Complexity Curve Tracker</h3>
-                <p className="text-[10px] text-slate-400 font-medium">Difficulty profile trends for active classrooms</p>
-              </div>
-              <div className="h-64 pt-2">
-                <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart data={difficultyData} margin={{ top: 5, right: 10, left: -25, bottom: 5 }}>
-                    <defs>
-                      <linearGradient id="colorDifficulty" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#0f172a" stopOpacity={0.15} />
-                        <stop offset="95%" stopColor="#0f172a" stopOpacity={0} />
-                      </linearGradient>
-                    </defs>
-                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
-                    <XAxis dataKey="name" tick={{ fontSize: 9 }} stroke="#94a3b8" />
-                    <YAxis domain={[1, 5]} tick={{ fontSize: 9 }} stroke="#94a3b8" />
-                    <Tooltip contentStyle={{ fontSize: "11px", borderRadius: "8px", border: "1px solid #e2e8f0" }} />
-                    <Area type="monotone" dataKey="Difficulty" stroke="#0f172a" strokeWidth={2} fillOpacity={1} fill="url(#colorDifficulty)" />
-                  </AreaChart>
-                </ResponsiveContainer>
-              </div>
-            </div>
-
-            {/* Preferred mode Distribution Pie */}
-            <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs space-y-4">
-              <div>
-                <h3 className="text-xs uppercase tracking-wider font-bold text-slate-500">Methodology Formats Distribution</h3>
-                <p className="text-[10px] text-slate-400 font-medium">Percentage of most effective learning materials utilized</p>
-              </div>
-              <div className="h-64 grid grid-cols-5 items-center">
-                <div className="col-span-3 h-full">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <PieChart>
-                      <Tooltip contentStyle={{ fontSize: "11px", borderRadius: "8px", border: "1px solid #e2e8f0" }} />
-                      <Pie
-                        data={formatData}
-                        cx="50%"
-                        cy="50%"
-                        innerRadius={50}
-                        outerRadius={80}
-                        paddingAngle={5}
-                        dataKey="value"
-                      >
-                        {formatData.map((entry, index) => (
-                          <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                        ))}
-                      </Pie>
-                    </PieChart>
-                  </ResponsiveContainer>
-                </div>
-                {/* Custom formatted Legend */}
-                <div className="col-span-2 space-y-2">
-                  {formatData.map((entry, idx) => (
-                    <div key={idx} className="flex items-center gap-2 text-[10px] text-slate-600 font-semibold leading-relaxed">
-                      <span className="h-2 w-2 rounded-full shrink-0" style={{ backgroundColor: COLORS[idx % COLORS.length] }} />
-                      <span className="truncate">{entry.name}: {entry.value} Survs</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-
-            {/* Confusion Feedbacks list */}
-            <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs flex flex-col justify-between">
-              <div className="space-y-4">
-                <div>
-                  <h3 className="text-xs uppercase tracking-wider font-bold text-slate-500">Qualitative feedback logs</h3>
-                  <p className="text-[10px] text-slate-400 font-medium">Logged points of confusion for adaptive lesson tweaking</p>
-                </div>
-
-                <div className="space-y-2.5 max-h-[190px] overflow-y-auto">
-                  {telemetry
-                    .filter((r) => r.feedbackText.trim() !== "")
-                    .map((r, idx) => (
-                      <div
-                        key={idx}
-                        className="p-3 bg-slate-50 border border-slate-150 rounded-xl space-y-1 hover:bg-slate-100/50 transition-all group shrink-0"
-                      >
-                        <div className="flex justify-between items-center">
-                          <span className="text-[10px] font-bold text-slate-800">{r.topicTitle}</span>
-                          <button
-                            onClick={() => onExploreTopic(r.topicId)}
-                            className="text-[9px] text-indigo-650 hover:underline flex items-center gap-1 font-bold cursor-pointer opacity-0 group-hover:opacity-100 transition-opacity"
-                          >
-                            <span>Study</span>
-                            <Play className="h-2.5 w-2.5" />
-                          </button>
-                        </div>
-                        <p className="text-[11px] text-slate-500 leading-normal italic">
-                          " {r.feedbackText} "
-                        </p>
-                      </div>
-                    ))}
-                </div>
-              </div>
-            </div>
-
+            ))}
           </div>
         </div>
       )}

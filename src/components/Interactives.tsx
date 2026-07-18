@@ -4,7 +4,7 @@
  */
 
 import React, { useState, useEffect } from "react";
-import { Play, PlayCircle, SkipForward, ArrowRight, RefreshCw, AlertTriangle, Cpu, HardDrive } from "lucide-react";
+import { Play, PlayCircle, SkipForward, ArrowRight, RefreshCw, AlertTriangle, Cpu, HardDrive, BrainCircuit } from "lucide-react";
 import { TopicId } from "../types";
 
 interface InteractivesProps {
@@ -50,6 +50,21 @@ export default function Interactives({ topicId }: InteractivesProps) {
         {topicId === "optimal_replacement" && <ReplacementSimulator type="opt" />}
         {topicId === "thrashing" && <ThrashingSimulator />}
         {topicId === "tlb_access" && <TlbSimulator />}
+        {![
+          "paging", "page_tables", "address_translation", "segmentation", "fragmentation",
+          "first_fit", "best_fit", "worst_fit", "demand_paging", "page_fault_handling",
+          "fifo", "lru", "optimal_replacement", "thrashing", "tlb_access"
+        ].includes(topicId) && (
+          <div className="flex flex-col items-center justify-center h-full min-h-[300px] text-slate-400">
+             <div className="bg-slate-100 p-4 rounded-full mb-4">
+                <BrainCircuit className="h-10 w-10 text-slate-400" />
+             </div>
+             <p className="text-sm font-bold text-slate-600">Custom Simulation Unavailable</p>
+             <p className="text-xs mt-2 max-w-sm text-center font-medium leading-relaxed">
+               Interactive visual simulations are handcrafted for core OS topics. For this dynamically generated session, please explore the <span className="font-bold text-indigo-500">Syllabus Slides</span> or <span className="font-bold text-indigo-500">Briefing Cards</span> instead.
+             </p>
+          </div>
+        )}
       </div>
     </div>
   );

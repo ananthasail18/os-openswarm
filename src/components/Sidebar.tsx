@@ -4,8 +4,8 @@
  */
 
 import React from "react";
-import { LayoutDashboard, BookOpen, MessageSquare, GraduationCap, Trophy, LogOut, User } from "lucide-react";
-import { TopicId } from "../types";
+import { LayoutDashboard, BookOpen, MessageSquare, GraduationCap, Trophy, LogOut, User, FolderDot } from "lucide-react";
+import { TopicId, TopicInfo } from "../types";
 
 interface SidebarProps {
   activeTab: "dashboard" | "learn" | "tutor";
@@ -14,6 +14,8 @@ interface SidebarProps {
   allTopicsCount: number;
   onResetData?: () => void;
   studentName: string;
+  customTopics?: TopicInfo[];
+  onSelectCustomTopic?: (id: string) => void;
 }
 
 export default function Sidebar({
@@ -23,6 +25,8 @@ export default function Sidebar({
   allTopicsCount,
   onResetData,
   studentName,
+  customTopics = [],
+  onSelectCustomTopic,
 }: SidebarProps) {
   return (
     <aside className="w-80 border-r border-slate-200 bg-white flex flex-col h-screen overflow-y-auto shrink-0 select-none">
@@ -94,6 +98,26 @@ export default function Sidebar({
           <MessageSquare className="h-4.5 w-4.5 shrink-0" />
           <span>AI Study Tutor</span>
         </button>
+
+        {customTopics.length > 0 && (
+          <div className="pt-4 mt-2 border-t border-slate-100">
+            <h3 className="px-4 text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2">
+              Recent Generated Chats
+            </h3>
+            <div className="space-y-1">
+              {customTopics.map((topic) => (
+                <button
+                  key={topic.id}
+                  onClick={() => onSelectCustomTopic?.(topic.id)}
+                  className="w-full flex items-center gap-3 px-4 py-2 rounded-lg text-xs font-medium transition-all duration-150 text-slate-500 hover:bg-slate-50 hover:text-indigo-600 text-left"
+                >
+                  <FolderDot className="h-4 w-4 shrink-0" />
+                  <span className="truncate">{topic.title}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
       </nav>
 
       {/* Course Completion and Badge Progress */}

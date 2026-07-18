@@ -18,10 +18,10 @@ const PORT = 3000;
 
 app.set('trust proxy', 1); // Trust first proxy for Vercel
 
-// Global rate limit: 100 requests per 15 minutes
+// Global rate limit: 10000 requests per 15 minutes (Relaxed for local development)
 const globalLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  limit: 100,
+  limit: 10000,
   message: { success: false, error: "Too many requests from this IP, please try again after 15 minutes" }
 });
 

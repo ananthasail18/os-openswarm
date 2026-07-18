@@ -13,7 +13,7 @@ import AITutor from "./components/AITutor";
 import AdminDashboard from "./components/AdminDashboard";
 import LogoutModal from "./components/LogoutModal";
 import { StudentLogin } from "./components/StudentLogin";
-import { TOPICS } from "./data";
+import { TOPICS as INITIAL_TOPICS } from "./data";
 import { TopicId, TelemetryRecord, TopicInfo, Flashcard, Slide, QuizQuestion } from "./types";
 import { db } from "./firebase";
 import { collection, getDocs, addDoc, query, where } from "firebase/firestore";
@@ -30,6 +30,7 @@ import {
   History,
   CheckCircle,
   Layers,
+  ArrowRight,
 } from "lucide-react";
 
 export default function App() {
@@ -44,16 +45,103 @@ export default function App() {
     return localStorage.getItem("studentUid") || "";
   });
 
+  const [topicsMap, setTopicsMap] = useState<Record<string, TopicInfo>>(() => {
+    const saved = localStorage.getItem("rag_topics");
+    if (saved) {
+      try {
+        const parsed = JSON.parse(saved);
+        const validTopics: Record<string, TopicInfo> = {};
+        for (const key in parsed) {
+          if (parsed[key] && parsed[key].id && parsed[key].title) {
+            validTopics[key] = parsed[key];
+          }
+        }
+        return { ...INITIAL_TOPICS, ...validTopics };
+      } catch (e) {}
+    }
+    return INITIAL_TOPICS;
+  });
+  
+  const customTopics = useMemo(() => {
+    return Object.values(topicsMap).filter(t => !INITIAL_TOPICS[t.id]);
+  }, [topicsMap]);
+
   const [activeTab, setActiveTab] = useState<"dashboard" | "learn" | "tutor">("dashboard");
   const [telemetry, setTelemetry] = useState<TelemetryRecord[]>([]);
   const [selectedTopicId, setSelectedTopicId] = useState<TopicId>("paging");
-  const activeTopic = TOPICS[selectedTopicId];
+  const activeTopic = topicsMap[selectedTopicId] || Object.values(topicsMap)[0];
+  
+  const [isGeneratingProfileContent, setIsGeneratingProfileContent] = useState(false);
+
+  const handleGenerateProfileContent = async (targetTopic: string, pdfText?: string) => {
+    setIsGeneratingProfileContent(true);
+    try {
+      const res = await fetch("http://127.0.0.1:8002/api/swarm", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ telemetry, target_topic: targetTopic, pdf_text: pdfText || null }),
+      });
+      const data = await res.json();
+      if (data.status === "success") {
+        const newTopic = data.personalized_content.personalized_content;
+        
+        if (newTopic.error) {
+          alert("Generation failed: " + newTopic.error);
+          return;
+        }
+
+        setTopicsMap((prev) => {
+          const next = { ...prev, [newTopic.id]: newTopic };
+          const customOnly = Object.keys(next).reduce((acc: any, key) => {
+            if (!INITIAL_TOPICS[key]) acc[key] = next[key];
+            return acc;
+          }, {});
+          localStorage.setItem("rag_topics", JSON.stringify(customOnly));
+          return next;
+        });
+        setSelectedTopicId(newTopic.id);
+        setActiveTab("learn");
+      } else {
+        alert("Generation failed: " + data.message);
+      }
+    } catch (e) {
+      alert("Error generating content.");
+    } finally {
+      setIsGeneratingProfileContent(false);
+    }
+  };
+
+  const handlePdfUpload = async (file: File) => {
+    setIsGeneratingProfileContent(true);
+    try {
+      // Step 1: Upload and extract text from PDF
+      const formData = new FormData();
+      formData.append("file", file);
+      const uploadRes = await fetch("http://127.0.0.1:8002/api/upload_pdf", {
+        method: "POST",
+        body: formData,
+      });
+      const uploadData = await uploadRes.json();
+
+      if (uploadData.status !== "success" || !uploadData.text?.trim()) {
+        alert("Could not extract text from the PDF. Please try a different file.");
+        setIsGeneratingProfileContent(false);
+        return;
+      }
+
+      // Step 2: Feed the extracted text into the swarm pipeline
+      await handleGenerateProfileContent(file.name.replace(".pdf", ""), uploadData.text);
+    } catch (e) {
+      alert("Error uploading PDF.");
+      setIsGeneratingProfileContent(false);
+    }
+  };
   
   // Client-side tracking of unlocked/completed states
   const [preConfidenceMap, setPreConfidenceMap] = useState<Record<string, number>>({});
   const [isPostWizardOpen, setIsPostWizardOpen] = useState<boolean>(false);
   const [isLogoutModalOpen, setIsLogoutModalOpen] = useState<boolean>(false);
-  const [activeLearnModuleTab, setActiveLearnModuleTab] = useState<"slides" | "sim" | "quiz" | "cards" | "mindmap">("sim");
+  const [activeLearnModuleTab, setActiveLearnModuleTab] = useState<"slides" | "sim" | "quiz" | "cards" | "mindmap" | "reels">("sim");
 
   // New tracking state
   const [timeSpentMap, setTimeSpentMap] = useState<Record<string, number>>({});
@@ -307,9 +395,14 @@ export default function App() {
         activeTab={activeTab}
         setActiveTab={setActiveTab}
         completedTopics={completedTopics}
-        allTopicsCount={Object.keys(TOPICS).length}
+        allTopicsCount={Object.keys(INITIAL_TOPICS).length}
         onResetData={handleResetAllData}
         studentName={studentName}
+        customTopics={customTopics}
+        onSelectCustomTopic={(id) => {
+          setSelectedTopicId(id);
+          setActiveTab("learn");
+        }}
       />
 
       {/* Main viewport area */}
@@ -322,7 +415,16 @@ export default function App() {
         />
 
         {activeTab === "dashboard" && (
-          <Dashboard telemetry={telemetry} onExploreTopic={handleExploreLogTopic} />
+          <Dashboard 
+            telemetry={telemetry} 
+            onExploreTopic={(id) => {
+              setSelectedTopicId(id);
+              setActiveTab("learn");
+            }}
+            onGenerateProfileContent={handleGenerateProfileContent}
+            isGeneratingProfileContent={isGeneratingProfileContent}
+            onPdfUpload={handlePdfUpload}
+          />
         )}
 
         {activeTab === "learn" && (
@@ -351,7 +453,7 @@ export default function App() {
                 <h3 className="font-bold text-slate-900 text-sm mt-0.5">15 Syllabus Classrooms</h3>
               </div>
               <div className="p-3.5 space-y-2 flex-1">
-                {Object.values(TOPICS).map((topic) => {
+                {Object.values(topicsMap).map((topic) => {
                   const isUnlocked = unlockedTopics.has(topic.id);
                   const isDone = completedTopics.has(topic.id);
                   const isSelected = selectedTopicId === topic.id;
@@ -455,6 +557,22 @@ export default function App() {
                         )}
                       </button>
                     ))}
+                    <button
+                      onClick={() => setActiveLearnModuleTab("mindmap")}
+                      className={`pb-4 px-2 text-sm font-bold transition-all border-b-2 relative ${
+                        activeLearnModuleTab === "mindmap" ? "border-slate-900 text-slate-900" : "border-transparent text-slate-400 hover:text-slate-600"
+                      }`}
+                    >
+                      Mind Map
+                    </button>
+                    <button
+                      onClick={() => setActiveLearnModuleTab("reels")}
+                      className={`pb-4 px-2 text-sm font-bold transition-all border-b-2 relative ${
+                        activeLearnModuleTab === "reels" ? "border-slate-900 text-slate-900" : "border-transparent text-slate-400 hover:text-slate-600"
+                      }`}
+                    >
+                      Media Reels
+                    </button>
                   </div>
 
                   {/* Tab contents */}
@@ -465,55 +583,61 @@ export default function App() {
                     )}
 
                     {activeLearnModuleTab === "slides" && (
-                      <div className="max-w-2xl mx-auto bg-slate-900 text-white rounded-2xl border border-slate-800 p-8 shadow-lg min-h-[350px] flex flex-col justify-between">
-                        <div className="space-y-4">
-                          <div className="flex justify-between items-center border-b border-slate-850 pb-3">
-                            <span className="text-[10px] tracking-wider uppercase font-bold text-indigo-400">
-                              Syllabus briefing outline • Lecture {activeSlideIdx + 1} of {activeTopic.slides.length}
+                      <div className="max-w-2xl mx-auto h-full flex flex-col justify-center pb-12">
+                        <div className="bg-white border border-slate-200 rounded-3xl p-10 shadow-sm relative overflow-hidden">
+                          <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-indigo-500 to-purple-500"></div>
+                          <div className="flex justify-between items-center mb-8">
+                            <span className="text-[10px] tracking-wider uppercase font-bold text-slate-400">
+                              Syllabus briefing outline • Lecture {activeSlideIdx + 1} of {(activeTopic.slides || []).length || 1}
                             </span>
-                            <span className="text-xs font-mono text-slate-500">
-                              Module ID: OS-{selectedTopicId.toUpperCase()}
-                            </span>
+                            <Book className="w-5 h-5 text-indigo-400" />
+                          </div>
+                          <div className="min-h-[240px]">
+                            {activeTopic.slides && activeTopic.slides.length > 0 ? (
+                              <>
+                                <h3 className="text-2xl font-bold text-slate-900 mb-6 leading-tight">
+                                  {activeTopic.slides[activeSlideIdx].title}
+                                </h3>
+                                <ul className="space-y-4">
+                                  {activeTopic.slides[activeSlideIdx].points.map((pt, index) => (
+                                    <li key={index} className="flex gap-4 items-start">
+                                      <span className="h-6 w-6 rounded-full bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0 text-xs font-bold mt-0.5">
+                                        {index + 1}
+                                      </span>
+                                      <span className="text-slate-600 font-medium leading-relaxed">{pt}</span>
+                                    </li>
+                                  ))}
+                                </ul>
+                              </>
+                            ) : (
+                              <p className="text-slate-500 italic">No slides available.</p>
+                            )}
                           </div>
 
-                          <div className="space-y-6 pt-2 select-text">
-                            <h3 className="text-lg font-bold tracking-tight text-white">
-                              {activeTopic.slides[activeSlideIdx].title}
-                            </h3>
-                            <ul className="space-y-3.5 pl-5 list-disc text-xs text-slate-300 leading-relaxed font-medium">
-                              {activeTopic.slides[activeSlideIdx].points.map((pt, index) => (
-                                <li key={index}>{pt}</li>
-                              ))}
-                            </ul>
+                          {/* Slide Navigation */}
+                          <div className="flex justify-between items-center mt-10 pt-6 border-t border-slate-100">
+                            <button
+                              onClick={() => setActiveSlideIdx((p) => Math.max(0, p - 1))}
+                              disabled={activeSlideIdx === 0}
+                              className="px-5 py-2.5 rounded-xl text-sm font-bold transition-all disabled:opacity-30 disabled:cursor-not-allowed hover:bg-slate-50 text-slate-700"
+                            >
+                              Previous Module
+                            </button>
+                            
+                            <button
+                              onClick={() =>
+                                setActiveSlideIdx((p) => Math.min((activeTopic.slides?.length || 1) - 1, p + 1))
+                              }
+                              disabled={activeSlideIdx === ((activeTopic.slides?.length || 1) - 1)}
+                              className={`px-5 py-2.5 rounded-xl text-sm font-bold transition-all flex items-center gap-2 ${
+                                activeSlideIdx < ((activeTopic.slides?.length || 1) - 1)
+                                  ? "bg-slate-900 text-white hover:bg-slate-800"
+                                  : "opacity-30 cursor-not-allowed bg-slate-100 text-slate-700"
+                              }`}
+                            >
+                              Next Slide
+                            </button>
                           </div>
-                        </div>
-
-                        {/* Slide controller buttons */}
-                        <div className="border-t border-slate-850 pt-5 flex items-center justify-between mt-8">
-                          <button
-                            onClick={() => setActiveSlideIdx((p) => Math.max(0, p - 1))}
-                            disabled={activeSlideIdx === 0}
-                            className={`px-3 py-1.5 rounded-lg border text-xs font-bold transition-all ${
-                              activeSlideIdx > 0
-                                ? "bg-slate-800 border-slate-700 text-slate-200 hover:bg-slate-700"
-                                : "opacity-30 cursor-not-allowed border-slate-800 text-slate-600"
-                            }`}
-                          >
-                            Previous Slide
-                          </button>
-                          <button
-                            onClick={() =>
-                              setActiveSlideIdx((p) => Math.min(activeTopic.slides.length - 1, p + 1))
-                            }
-                            disabled={activeSlideIdx === activeTopic.slides.length - 1}
-                            className={`px-4 py-1.5 rounded-lg border text-xs font-bold transition-all ${
-                              activeSlideIdx < activeTopic.slides.length - 1
-                                ? "bg-slate-100 border-white text-slate-900 hover:bg-white"
-                                : "opacity-30 cursor-not-allowed border-slate-800 text-slate-600"
-                            }`}
-                          >
-                            Next Slide
-                          </button>
                         </div>
                       </div>
                     )}
@@ -705,6 +829,60 @@ export default function App() {
                             </div>
                           );
                         })()}
+                      </div>
+                    )}
+
+                    {activeLearnModuleTab === "mindmap" && (
+                      <div className="w-full h-full bg-slate-50 rounded-2xl flex items-center justify-center p-8">
+                        {(() => {
+                          const mindMapText = activeTopic?.mindMap || "Root -> Default Map -> Structure";
+                          const lines = mindMapText.split("->").map((s: string) => s.trim());
+                          return (
+                            <div className="flex flex-col md:flex-row items-center gap-4">
+                              {lines.map((line: string, idx: number) => (
+                                <div key={idx} className="flex items-center gap-4 group">
+                                  <div className="bg-white px-6 py-4 rounded-xl border border-slate-200 shadow-sm font-bold text-slate-700 hover:border-indigo-400 hover:shadow-md transition-all cursor-default">
+                                    {line}
+                                  </div>
+                                  {idx < lines.length - 1 && (
+                                    <ArrowRight className="text-slate-300 w-5 h-5 group-hover:text-indigo-400 transition-colors" />
+                                  )}
+                                </div>
+                              ))}
+                            </div>
+                          );
+                        })()}
+                      </div>
+                    )}
+
+                    {activeLearnModuleTab === "reels" && (
+                      <div className="max-w-sm mx-auto space-y-6">
+                        {activeTopic?.mediaReels && activeTopic.mediaReels.length > 0 ? (
+                          activeTopic.mediaReels.map((reel, idx) => (
+                            <div key={idx} className="bg-black rounded-3xl overflow-hidden shadow-2xl relative aspect-[9/16] flex flex-col justify-center mb-8">
+                              <iframe
+                                src={reel.url}
+                                title={reel.title}
+                                className="w-full h-full absolute inset-0"
+                                frameBorder="0"
+                                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                                allowFullScreen
+                              />
+                              <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/80 to-transparent p-6 pointer-events-none">
+                                <span className="inline-block px-3 py-1 bg-white/20 backdrop-blur-md text-white text-[10px] font-bold uppercase tracking-wider rounded-full mb-2">
+                                  {reel.platform}
+                                </span>
+                                <h3 className="text-white font-bold text-sm drop-shadow-md">{reel.title}</h3>
+                              </div>
+                            </div>
+                          ))
+                        ) : (
+                          <div className="bg-slate-100 p-8 rounded-2xl text-center border border-slate-200">
+                            <Sparkles className="w-8 h-8 text-slate-400 mx-auto mb-3" />
+                            <p className="text-slate-600 font-bold text-sm">No curated media reels available.</p>
+                            <p className="text-slate-500 text-xs mt-2">Generate an AI session to fetch engaging YouTube Shorts & Instagram content.</p>
+                          </div>
+                        )}
                       </div>
                     )}
                   </div>
